@@ -53,6 +53,7 @@ HOMEPAGE_FILES = [
     "public/appcast.xml",
     "public/changelog.html",
     "public/assets/i18n-static.js",
+    "src/updates.json",  # 홈페이지 빌드가 변경 내역에서 다시 만든다
 ]
 TAP_FILES = ["Casks/beamlink.rb"]
 
