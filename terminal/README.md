@@ -1,44 +1,45 @@
-# BeamLink Terminal Runtime (BeamLink engine)
+# BeamLink terminal runtime
 
-The terminal runtime is BeamLink-owned code in the cargo workspace
-`terminal/runtime/` (no herdr server anymore; see
-`docs/terminal-workspace/ENGINE.md` for the design):
+The background daemon that keeps terminal sessions running while the app is
+closed or a phone is away. It is a separate cargo workspace in
+`terminal/runtime/`; the design is in
+[`docs/terminal-workspace/ENGINE.md`](../docs/terminal-workspace/ENGINE.md).
 
 ```text
 terminal/runtime/
-  Cargo.toml                  workspace (shared Cargo.lock, herdr-0.9.5-pinned deps)
-  crates/ghostty-vt/          Rust binding to libghostty-vt (derived from herdr
-                              v0.9.5 crates/ghostty-vt, incl. BeamLink additions)
-  crates/blt-pane/            pane core: PTY byte processing, DEC 2026 render
-                              snapshot, ordered query responses, modes, titles
-  crates/blt-pty/             PTY spawn/IO actor, pane env rules (TERM_PROGRAM=
-                              BeamLink, XDG restore), shell resolution
-  crates/blt-frame/           TerminalAnsi frame encoder + per-link baselines
-  crates/blt-detect/          agent detection: manifests (incl. xita), state
-                              machine, alert rule, macOS process probes
-  crates/blt-runtime/         the beamlink-terminal-runtime daemon: sessions,
-                              links, render tick, BLT1 dispatcher, persistence
-  patches/libghostty-vt/      local Ghostty patches carried over from herdr
+  crates/blt-runtime/       the beamlink-terminal-runtime daemon: sessions, links,
+                            render tick, request dispatcher, saving and restoring
+  crates/blt-ipc/           BLT1 framing, shared with the Host and the app
+  crates/blt-pane/          pane core: PTY bytes, render snapshot, modes, titles
+  crates/blt-pty/           PTY start and I/O, pane environment, shell lookup
+  crates/blt-frame/         encoder for the frames sent to the phone
+  crates/blt-detect/        agent detection: manifests, state machine, alert rule
+  crates/ghostty-vt/        Rust binding to libghostty-vt
+  patches/libghostty-vt/    local Ghostty patches, listed in PATCHES.md
 ```
 
-The Ghostty source for `ghostty-vt` is fetched (git-ignored) by
-`scripts/fetch-libghostty-vt.sh` into `third_party/libghostty-vt`
-(pin `44f2a44df`, plus the local patches).
+The Ghostty source is not in this repository. `scripts/fetch-libghostty-vt.sh`
+fetches the pinned commit into `third_party/libghostty-vt` and applies the
+patches.
 
-Workflow:
+## Build and test
+
+Run from the repository root. Zig 0.16 is required.
 
 ```bash
-scripts/build-terminal-runtime.sh              # fetch + cargo build (zig@0.16)
-python3 scripts/smoke-terminal-runtime.py terminal/runtime/target/release/beamlink-terminal-runtime
-python3 scripts/smoke-terminal-restore.py terminal/runtime/target/release/beamlink-terminal-runtime
-python3 scripts/smoke-terminal-gui.py          # default path is the same binary
-BEAMLINK_TEST_RUNTIME=<absolute path to the binary> cargo test -p beamlink-host --test runtime_e2e -- --ignored
+make build-terminal-runtime
+(cd terminal/runtime && cargo test --release)
+
+RUNTIME=terminal/runtime/target/release/beamlink-terminal-runtime
+python3 scripts/smoke-terminal-runtime.py $RUNTIME
+python3 scripts/smoke-terminal-restore.py $RUNTIME
+python3 scripts/smoke-terminal-gui.py $RUNTIME
+BEAMLINK_TEST_RUNTIME="$PWD/$RUNTIME" cargo test -p beamlink-host --test runtime_e2e -- --ignored
 ```
 
 ## Provenance
 
-The engine crates are derived from herdr v0.9.5 (`2ecf19a92`, Apache-2.0);
-each ported file carries a `Derived from herdr v0.9.5 …` notice. License
-texts live at `crates/ghostty-vt/LICENSE` and `patches/libghostty-vt/LICENSE`.
-Porting a newer herdr upstream means diffing the corresponding module and
-re-applying — the notices name each file's origin.
+The engine crates are derived from herdr v0.9.5 (`2ecf19a92`, Apache-2.0). Each
+derived file carries a notice that names its origin. The license texts are
+`runtime/crates/ghostty-vt/LICENSE` and `runtime/patches/libghostty-vt/LICENSE`;
+see also [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).

@@ -11,7 +11,10 @@ no cloud relay, free.
 [Changelog](https://getbeamlink.com/changelog) ·
 [Troubleshooting](https://getbeamlink.com/troubleshooting)
 
-![Pairing a phone: scan the QR code shown on the Mac](docs/screenshots/pairing.png)
+<p>
+  <img src="docs/screenshots/mac.webp" width="620" alt="A Mac desktop with the BeamLink workspace open: code and terminals">
+  <img src="docs/screenshots/phone.webp" width="174" alt="The same Mac seen and controlled from the BeamLink app on an Android phone">
+</p>
 
 Remote desktop apps usually route your screen through someone's servers and
 ask you to sign in first. Your phone and your Mac are often on the same Wi-Fi
@@ -28,17 +31,19 @@ nothing sits in between.
 
 ```bash
 brew tap beamlink-app/beamlink
+brew trust beamlink-app/beamlink   # Homebrew 6 or later asks for this once
 brew install --cask beamlink
 ```
 
-1. Open BeamLink on the Mac. Its Overview window shows a pairing QR code.
+1. Open BeamLink on the Mac and go to Settings (⌘,) › Mac Connection. It shows
+   a pairing QR code.
 2. Scan the code with the Android app. If the Mac asks for approval, check
    that it is your phone and approve it.
 3. The Mac's screen appears on the phone. Tap to click, drag, scroll and type.
 
-macOS asks for Screen Recording (to send the screen) and Accessibility (to
-apply touches and keys) the first time a phone connects. A paired phone
-reconnects on its own next time.
+BeamLink needs two macOS permissions: Screen Recording to send the screen, and
+Accessibility to apply touches and keys. A paired phone reconnects on its own
+next time.
 
 ### Let a coding agent install it
 
@@ -66,34 +71,38 @@ running or the listener is off.
 
 **Screen control**
 
-- Up to 1080p at 60 fps, or a custom mode up to 1440p with your own bitrate
-  and codec (H.264 or HEVC).
+- Up to 1440p and 120 fps on phones that support it. Pick a preset, or set the
+  resolution, frame rate, bitrate and codec (H.264 or HEVC) yourself.
+- Fit to phone: a virtual screen in the shape of the phone, without black bars.
 - Tap, drag, two-finger scroll and pinch zoom; long press for a right click.
 - Keyboard input in any language, plus Esc, Tab and F1–F12; clipboard both
   ways.
 - Pick which monitor to view, browse Mac folders, upload and download files
   (up to 64 MB per upload).
 - Mac sound on the phone (48 kHz stereo), when you turn it on.
-- Hide My Screen: work on virtual screens while the Mac's own monitors stay
-  untouched. Lock the Mac and turn off its display when you disconnect.
+- Hide My Screen: work on virtual screens while the Mac's own monitors show
+  nothing of it. Lock the Mac when you disconnect.
+- No app at hand? Turn on web access and use the screen and the terminals in
+  Chrome, after you approve that browser on the Mac.
 
 **Terminal workspace**
 
-![Terminal workspace with projects, a terminal tab and the git panel](docs/screenshots/workspace.png)
+![Terminal workspace with a file list, the code editor and a terminal running tests](docs/screenshots/workspace.webp)
 
 - Terminals per project, with tabs, splits, a file tree, an editor and a Git
   panel in one window.
 - Sessions live in a background runtime, so they keep running when the app
-  quits or the connection drops. Pick them up on the phone, or in a web
-  browser on another computer after you approve that browser on the Mac.
+  quits, updates or loses the connection. Pick them up on the phone.
 - Coding agents such as Claude Code and Codex are detected per tab. When one
   finishes or waits for input, the phone gets a notification.
 - Drag files from Finder into a terminal, or paste copied files and screenshots with
   ⌘V. For a terminal on another Mac, they are uploaded there first.
 - Open another Mac's workspace from this Mac, and open saved SSH servers in a
   new tab.
-
-<sub>Screenshots use demo data.</sub>
+- Work with GitHub and Linear issues and pull requests, and hand them to an
+  agent.
+- Notes, a quick memo and a quick terminal you can open from any app, and voice
+  input that is transcribed on the Mac.
 
 ## How it works
 
@@ -103,7 +112,7 @@ sequenceDiagram
     participant M as Mac (BeamLink)
     P->>M: scan QR: address, port, certificate fingerprint
     P->>M: connect, checking the fingerprint
-    M->>M: owner approves, if the Mac asks
+    M->>M: you approve, if the Mac asks
     M-->>P: pairing token
     M-->>P: screen video and sound
     P->>M: touches, keys, clipboard, files
@@ -172,13 +181,8 @@ make run                      # assemble and launch
 Third-party sources (gpui, MsQuic, Sparkle, libghostty-vt) are fetched into
 `third_party/` by the build scripts on first use.
 
-Signing for distribution uses environment variables only:
-
-```bash
-CODESIGN_IDENTITY="Developer ID Application: <Name> (<TEAMID>)" \
-NOTARY_PROFILE=<notarytool keychain profile> \
-make dmg
-```
+`make dmg` and `make publish` are for releases. They need a Developer ID
+certificate and a notarization profile.
 
 ## Tests
 
@@ -191,22 +195,30 @@ make test-pages   # node --test tools/page-tests
 
 | Path | What |
 |---|---|
-| `crates/beamlink-app` | macOS app (GPUI): menu bar, settings, workspace |
+| `crates/beamlink-app` | macOS app (GPUI): workspace, settings, web access |
 | `crates/beamlink-host` | Host session, pairing, terminal bridge |
 | `crates/beamlink-quic` | QUIC transport on MsQuic |
 | `crates/beamlink-media` | Media types and adaptive quality |
 | `crates/beamlink-protocol` | Wire protocol types and codecs |
 | `crates/beamlink-git` | Git, forge and search helpers for the workspace |
 | `crates/beamlink-usage` | AI usage panel (provider limits) |
+| `crates/beamlink-virtual-display` | Helper that creates the virtual screens |
 | `terminal/runtime` | Terminal runtime daemon (separate Cargo workspace) |
 | `docs/protocol` | Protocol specification |
+
+The Android app is in
+[beamlink-android](https://github.com/beamlink-app/beamlink-android).
 
 ## Feedback
 
 Bug reports and feature requests: GitHub Issues, or help@getbeamlink.com.
 For connection problems, include the app version and what Settings › Logs
-shows. Please report security issues
-privately to help@getbeamlink.com.
+shows. Please report security issues privately to help@getbeamlink.com.
+
+## Support
+
+BeamLink is free. If it helps you, you can
+[sponsor its development](https://github.com/sponsors/wjchoi87).
 
 ## License
 

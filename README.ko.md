@@ -10,7 +10,10 @@ Android 폰에서 Mac 화면을 보고 제어합니다. QR 코드를 한 번 찍
 [변경 내역](https://getbeamlink.com/changelog) ·
 [문제 해결](https://getbeamlink.com/troubleshooting)
 
-![폰 페어링: Mac에 뜬 QR 코드를 폰으로 찍는다](docs/screenshots/pairing.png)
+<p>
+  <img src="docs/screenshots/mac.webp" width="620" alt="BeamLink 워크스페이스가 열린 Mac 화면. 코드와 터미널이 보인다">
+  <img src="docs/screenshots/phone.webp" width="174" alt="Android 폰의 BeamLink 앱으로 같은 Mac을 보고 제어하는 화면">
+</p>
 
 원격 데스크톱 앱은 보통 화면을 남의 서버로 돌려 보내고, 쓰기 전에 로그인부터
 하라고 합니다. 그런데 폰과 Mac은 이미 같은 Wi-Fi나 같은 Tailscale 네트워크에
@@ -26,16 +29,19 @@ Android 폰에서 Mac 화면을 보고 제어합니다. QR 코드를 한 번 찍
 
 ```bash
 brew tap beamlink-app/beamlink
+brew trust beamlink-app/beamlink   # Homebrew 6 이상에서 한 번만
 brew install --cask beamlink
 ```
 
-1. Mac에서 BeamLink를 엽니다. Overview 창에 페어링 QR 코드가 뜹니다.
+1. Mac에서 BeamLink를 열고 설정(⌘,) › Mac 연결로 갑니다. 페어링 QR 코드가
+   있습니다.
 2. Android 앱으로 QR을 찍습니다. Mac에 승인 창이 뜨면 내 폰인지 확인하고
    승인합니다.
 3. Mac 화면이 폰에 뜹니다. 탭해서 클릭하고, 끌고, 스크롤하고, 입력합니다.
 
-처음 연결할 때 macOS가 화면 기록(화면 보내기)과 손쉬운 사용(터치·키 입력 전달)
-권한을 묻습니다. 한 번 연결한 폰은 다음부터 알아서 다시 연결됩니다.
+macOS 권한이 두 가지 필요합니다. 화면 기록은 화면을 보내는 데, 손쉬운 사용은
+터치와 키 입력을 전달하는 데 씁니다. 한 번 연결한 폰은 다음부터 알아서 다시
+연결됩니다.
 
 ### 코딩 에이전트에게 설치 맡기기
 
@@ -63,31 +69,34 @@ https://getbeamlink.com/SKILL.md 를 읽고 이 Mac에 BeamLink를 설치해 줘
 
 **화면 제어**
 
-- 최대 1080p 60fps. 직접 고르기 모드에서는 1440p까지, 비트레이트와 코덱(H.264
-  또는 HEVC)을 정할 수 있습니다.
+- 지원하는 폰에서 최대 1440p, 120fps. 준비된 모드를 고르거나 해상도, 프레임,
+  비트레이트, 코덱(H.264 또는 HEVC)을 직접 정합니다.
+- 폰 맞춤 화면: 폰과 같은 비율의 가상 화면으로 검은 여백 없이 봅니다.
 - 탭·드래그·두 손가락 스크롤·확대 축소, 길게 누르면 오른쪽 클릭.
 - 한글을 포함한 키보드 입력, Esc·Tab·F1–F12, 양방향 클립보드.
 - 볼 모니터 고르기, Mac 폴더 둘러보기, 파일 올리기·내려받기(올리기는 한 파일
   64MB까지).
 - 켜두면 Mac 소리도 폰으로(48kHz 스테레오).
-- 화면 가리기: Mac 앞의 모니터는 그대로 두고 가상 화면에서 작업합니다. 연결을
-  끊을 때 Mac 잠금과 화면 끄기를 켤 수 있습니다.
+- 화면 가리기: 가상 화면에서 작업하고, Mac 앞의 모니터에는 내용이 보이지
+  않습니다. 연결을 끊을 때 Mac을 잠글 수 있습니다.
+- 앱이 없을 때는 웹 접속을 켜고 Chrome에서 화면과 터미널을 씁니다. 처음 여는
+  브라우저는 Mac에서 승인해야 합니다.
 
 **터미널 워크스페이스**
 
-![터미널 워크스페이스: 프로젝트, 터미널 탭, git 패널](docs/screenshots/workspace.png)
+![터미널 워크스페이스: 파일 목록, 코드 편집기, 테스트를 돌리는 터미널](docs/screenshots/workspace.webp)
 
 - 프로젝트별 터미널과 탭·분할, 파일 트리, 편집기, Git 패널을 한 창에서.
-- 세션은 백그라운드 런타임이 들고 있어 앱을 종료하거나 연결이 끊겨도 계속
-  돕니다. 폰에서 이어 쓰거나, Mac에서 승인한 다른 컴퓨터의 웹 브라우저에서
-  열 수 있습니다.
+- 세션은 백그라운드 런타임이 들고 있어 앱을 종료하거나 업데이트하거나 연결이
+  끊겨도 계속 돕니다. 폰에서 이어 쓸 수 있습니다.
 - Claude Code·Codex 같은 코딩 에이전트를 탭마다 알아봅니다. 작업을 끝내거나
   입력을 기다리면 폰으로 알림이 갑니다.
 - Finder에서 파일을 끌어 놓거나, 복사한 파일·화면 캡처를 ⌘V로 터미널에 넣습니다.
   다른 Mac의 터미널이면 그 Mac에 올린 뒤 경로를 넣습니다.
 - 다른 Mac의 워크스페이스를 이 Mac에서 열고, 저장한 SSH 서버를 새 탭으로 엽니다.
-
-<sub>스크린샷은 데모 데이터로 찍었습니다.</sub>
+- GitHub와 Linear의 이슈와 PR을 다루고 에이전트에게 맡깁니다.
+- 노트, 어느 앱에서든 여는 퀵 메모와 퀵 터미널, Mac 안에서 글로 바꾸는 음성
+  입력이 있습니다.
 
 ## 작동 방식
 
@@ -164,13 +173,8 @@ make run                      # 조립 후 실행
 서드파티 소스(gpui, MsQuic, Sparkle, libghostty-vt)는 처음 빌드할 때 스크립트가
 `third_party/`에 받아 옵니다.
 
-배포용 서명 값은 환경변수로만 받습니다.
-
-```bash
-CODESIGN_IDENTITY="Developer ID Application: <이름> (<TEAMID>)" \
-NOTARY_PROFILE=<notarytool 키체인 프로필> \
-make dmg
-```
+`make dmg`와 `make publish`는 배포용입니다. Developer ID 인증서와 공증 프로필이
+있어야 합니다.
 
 ## 시험
 
@@ -183,22 +187,30 @@ make test-pages   # node --test tools/page-tests
 
 | 경로 | 내용 |
 |---|---|
-| `crates/beamlink-app` | macOS 앱(GPUI): 메뉴 막대, 설정, 워크스페이스 |
+| `crates/beamlink-app` | macOS 앱(GPUI): 워크스페이스, 설정, 웹 접속 |
 | `crates/beamlink-host` | Host 세션, 페어링, 터미널 브리지 |
 | `crates/beamlink-quic` | MsQuic 기반 QUIC 전송 |
 | `crates/beamlink-media` | 미디어 타입, 화질 자동 조절 |
 | `crates/beamlink-protocol` | 프로토콜 타입·코덱 |
 | `crates/beamlink-git` | 워크스페이스의 git·포지·검색 |
 | `crates/beamlink-usage` | AI 사용량 패널(제공자 한도) |
+| `crates/beamlink-virtual-display` | 가상 화면을 만드는 도우미 |
 | `terminal/runtime` | 터미널 런타임 데몬(별도 Cargo 워크스페이스) |
 | `docs/protocol` | 프로토콜 명세 |
+
+Android 앱은
+[beamlink-android](https://github.com/beamlink-app/beamlink-android)에 있습니다.
 
 ## 피드백
 
 버그 제보와 기능 제안은 GitHub Issues나 help@getbeamlink.com 으로 보내 주세요.
 연결 문제라면 앱 버전과 설정 › 로그에 보이는 내용을 함께 보내 주시면 빨리 볼 수
-있습니다. 보안 문제는 help@getbeamlink.com 으로 따로
-알려 주세요.
+있습니다. 보안 문제는 공개하지 말고 help@getbeamlink.com 으로 알려 주세요.
+
+## 후원
+
+BeamLink는 무료입니다. 도움이 됐다면
+[GitHub Sponsors](https://github.com/sponsors/wjchoi87)로 개발을 후원할 수 있습니다.
 
 ## 라이선스
 
