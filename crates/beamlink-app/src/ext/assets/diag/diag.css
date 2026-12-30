@@ -1,0 +1,14 @@
+body {
+  font: 15px -apple-system, sans-serif;
+  margin: 16px;
+  background: #1e1e1e;
+  color: #ebebeb;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+p {
+  margin: 6px 0;
+}

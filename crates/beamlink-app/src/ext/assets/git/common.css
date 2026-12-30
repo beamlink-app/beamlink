@@ -1,0 +1,109 @@
+/* BeamLink 내장 git 페이지 공용 스타일. 색은 앱이 문맥으로 넘긴 테마(CSS 변수)를 쓴다. */
+:root {
+  --bg: #1e1e1e; --fg: #e6e6e6; --fgMuted: #a0a0a0; --fgDim: #808080; --surface: #2a2a2a; --raised: #2d2d2d;
+  --border: #3a3a3a; --hover: #333333; --accent: #4c8dff; --accentSoft: rgba(76,141,255,0.2); --onAccent: #fff;
+  --warning: #e0a030; --danger: #e05555; --diffAdded: rgb(60,180,90); --diffRemoved: rgb(220,70,70);
+  --diffHunk: rgba(128,128,128,0.10); --font: 13px; --pen: #ff7b72;
+  color-scheme: light dark;
+}
+/* 외관은 앱 테마를 따른다(웹뷰 외관 = 시스템이 라이트면 스크롤바·입력칸이 흰색으로 그려졌다). */
+:root[data-dark="1"] { color-scheme: dark; }
+:root[data-dark="0"] { color-scheme: light; }
+/* 스크롤바: 시스템 오버레이 막대는 스크롤할 때만 보여 넘치는지 알 수 없었다 — 테마색으로 늘 보인다. */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--fgMuted) 40%, transparent); border: 2px solid transparent;
+  border-radius: 5px; background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--fgMuted) 70%, transparent); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font: var(--font) / 1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  -webkit-user-select: none; user-select: none; overflow: hidden; cursor: default;
+}
+button {
+  font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+  padding: 2px 8px; height: 22px; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
+/* primary 위에 올리면 바탕이 회색으로 뒤집히지 않고 같은 색의 채도만 낮춘다(2026-12-15). */
+button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); filter: saturate(0.6) brightness(0.97); }
+button.icon { width: 24px; padding: 0; border: none; background: transparent; color: var(--fgMuted); font-size: 13px; }
+button.icon:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+button.link { border: none; background: transparent; color: var(--accent); padding: 0 4px; height: auto; }
+input[type=text], textarea {
+  font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 7px; outline: none; width: 100%; -webkit-user-select: text; user-select: text;
+}
+input[type=text]:focus, textarea:focus { border-color: var(--accent); }
+.muted { color: var(--fgMuted); }
+.dim { color: var(--fgDim); }
+.danger-text { color: var(--danger); }
+.selectable { -webkit-user-select: text; user-select: text; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%;
+  color: var(--fgMuted); padding: 16px; text-align: center; }
+.empty .glyph { font-size: 22px; opacity: 0.5; }
+
+/* 페이지 안 메뉴 */
+.menu { position: fixed; z-index: 50; min-width: 170px; max-width: 320px; max-height: 70vh; overflow-y: auto; padding: 4px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,0.35); }
+.menu-item { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; border-radius: 5px; white-space: nowrap; }
+.menu-item:hover:not(.disabled) { background: var(--accent); color: var(--onAccent); }
+.menu-item.danger { color: var(--danger); }
+.menu-item.danger:hover { color: var(--onAccent); }
+.menu-item.disabled { opacity: 0.45; }
+.menu-check { width: 14px; text-align: center; flex: none; }
+.menu-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.menu-sub { flex: none; opacity: 0.7; }
+.menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+.menu-heading { padding: 4px 8px 2px 22px; font-size: 0.85em; color: var(--fgDim); }
+
+/* 페이지 안 입력 창 */
+.backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.25); display: flex; align-items: flex-start;
+  justify-content: center; padding-top: 60px; }
+.dialog { width: min(300px, 90vw); background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.dialog-title { font-weight: 600; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* diff */
+.diff { font: calc(var(--font) - 1px) / 1.45 ui-monospace, "SF Mono", Menlo, monospace; }
+.diff-file { display: flex; gap: 8px; padding: 6px 8px; font-family: -apple-system, sans-serif; font-weight: 600;
+  border-top: 1px solid var(--border); }
+.diff-note { padding: 6px 10px; color: var(--fgMuted); font-family: -apple-system, sans-serif; }
+.hunk-head { display: flex; align-items: center; gap: 8px; padding: 3px 8px;
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg)); color: var(--fgMuted); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; }
+.hunk-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hunk-actions { display: flex; gap: 4px; font-family: -apple-system, sans-serif; }
+.hunk-actions button { height: 19px; font-size: 0.9em; }
+.line { display: flex; min-width: max-content; border-left: 3px solid transparent; white-space: pre; -webkit-user-select: text; user-select: text; }
+/* 앱 테마의 diff 색은 불투명하다 — 글이 묻히지 않게 옅게 깐다. */
+.line.add { background: color-mix(in srgb, var(--diffAdded) 16%, transparent); border-left-color: rgba(70,185,100,0.75); }
+.line.del { background: color-mix(in srgb, var(--diffRemoved) 12%, transparent); border-left-color: rgba(225,85,85,0.75); }
+.line.mod { border-left-color: var(--pen); }
+.line.mod .mark { color: var(--pen); font-weight: 600; }
+/* 고친 줄은 새 글이 위에 얹혀 높아진다 — 줄 번호·표시는 원래 글 줄에 맞춘다. */
+.line { align-items: last baseline; }
+/* 옛 글(취소선) 바로 위에 새 글. inline-block 의 기준선은 마지막 줄이라 취소선 글이 원래 줄에 그대로 놓인다. */
+.diff-fix { display: inline-block; text-align: left; }
+.diff-fix > ins, .diff-fix > del { display: block; width: max-content; }
+/* 끼운 글: 넣을 자리에 교정 부호(‸), 글은 그 위에. */
+.diff-fix.caret::after { content: "‸"; display: block; height: 1.45em; color: var(--pen); font-weight: 700; }
+.line.note { color: var(--fgDim); }
+.line .num { flex: none; width: 44px; padding-right: 6px; text-align: right; color: var(--fgDim); -webkit-user-select: none; }
+.line .mark { flex: none; width: 18px; text-align: center; color: var(--fgMuted); -webkit-user-select: none; }
+.line.add .mark { color: rgb(85,195,110); font-weight: 600; }
+.line.del .mark { color: rgb(230,95,95); font-weight: 600; }
+.line .code { flex: none; }
+.diff-word-del { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--pen); color: var(--fgMuted); }
+.diff-word-add { text-decoration: none; color: var(--pen); font-weight: 600; line-height: 1.2; }
+.diff-line-del { text-decoration: line-through; text-decoration-color: rgba(220,85,85,0.55); opacity: 0.88; }
+:root[data-dark="0"] { --pen: #c4302b; }
+:root[data-dark="0"] .diff-line-del { text-decoration-color: rgba(195,55,55,0.55); }
+.plus { color: rgb(70,170,90); }
+.minus { color: rgb(215,80,80); }

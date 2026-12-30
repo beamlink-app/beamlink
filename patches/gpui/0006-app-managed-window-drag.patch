@@ -1,0 +1,64 @@
+--- a/src/platform/mac/window.rs
++++ b/src/platform/mac/window.rs
+@@ -112,6 +112,11 @@
+             decl.add_ivar::<*mut c_void>(WINDOW_STATE_IVAR);
+             unsafe {
+                 decl.add_method(sel!(dealloc), dealloc_view as extern "C" fn(&Object, Sel));
++                // BeamLink 패치 0006 — 창 이동은 앱이 고른 끌기 영역(start_window_move)에서만.
++                decl.add_method(
++                    sel!(mouseDownCanMoveWindow),
++                    mouse_down_can_move_window as extern "C" fn(&Object, Sel) -> BOOL,
++                );
+ 
+                 decl.add_method(
+                     sel!(performKeyEquivalent:),
+@@ -1338,6 +1343,20 @@
+         let window = self.0.lock().native_window;
+         unsafe {
+             window.miniaturize_(nil);
++        }
++    }
++
++    /// BeamLink 패치 0006: 지금 누른 마우스 이벤트로 창 끌기를 시작한다. `movable = NO` 인 창(앱이 끌기를 맡은
++    /// 창)에서도 동작한다(VM 확인 2026-12-16). 직접 이벤트 추적 루프를 돌리면 그 안에서 gpui 작업이 앱 상태를
++    /// 다시 빌려 패닉했다 — 쓰지 않는다. 잠금은 먼저 놓는다.
++    fn start_window_move(&self) {
++        let window = self.0.lock().native_window;
++        unsafe {
++            let app: id = msg_send![class!(NSApplication), sharedApplication];
++            let event: id = msg_send![app, currentEvent];
++            if event != nil {
++                let () = msg_send![window, performWindowDragWithEvent: event];
++            }
+         }
+     }
+ 
+@@ -2439,6 +2458,28 @@
+     }
+ }
+ 
++unsafe extern "C" {
++    fn objc_getAssociatedObject(object: id, key: *const c_void) -> id;
++}
++
++/// BeamLink 패치 0006: 앱이 끌기를 맡는다고 표시한 창(`beamlinkManagesWindowDrag` 셀렉터 주소를 키로 한 연결
++/// 객체)에서는 투명 제목 막대 높이 안을 눌러도 AppKit 이 창을 옮기지 않는다 — 뷰 안의 탭을 끌면 창이 따라
++/// 움직였다. 그 창의 이동은 `start_window_move` 를 부른 영역에서만. 표시가 없는 창은 AppKit 기본(YES).
++extern "C" fn mouse_down_can_move_window(this: &Object, _: Sel) -> BOOL {
++    unsafe {
++        let window: id = msg_send![this, window];
++        if window == nil {
++            return YES;
++        }
++        let key = sel!(beamlinkManagesWindowDrag).as_ptr() as *const c_void;
++        if objc_getAssociatedObject(window, key) != nil {
++            NO
++        } else {
++            YES
++        }
++    }
++}
++
+ extern "C" fn accepts_first_mouse(this: &Object, _: Sel, _: id) -> BOOL {
+     let window_state = unsafe { get_window_state(this) };
+     let mut lock = window_state.as_ref().lock();

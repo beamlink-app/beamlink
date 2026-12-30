@@ -1,0 +1,15 @@
+# BeamLink terminal runtime (beamlink-terminal-runtime) and its libghostty-vt
+# binding. Design and progress: docs/terminal-workspace/ENGINE.md.
+# Cargo.lock started as herdr v0.9.5's lock so shared dependencies keep the
+# versions that already shipped.
+[workspace]
+resolver = "2"
+members = [
+    "crates/ghostty-vt",
+    "crates/blt-pane",
+    "crates/blt-frame",
+    "crates/blt-pty",
+    "crates/blt-detect",
+    "crates/blt-ipc",
+    "crates/blt-runtime",
+]

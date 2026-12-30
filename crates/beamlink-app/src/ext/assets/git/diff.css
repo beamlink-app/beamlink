@@ -1,0 +1,9 @@
+/* diff 탭. 구성은 현행 Mac 앱 diff 페인(머리줄 + hunk 목록)과 같다. */
+#app { display: flex; flex-direction: column; height: 100%; }
+.bar { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-bottom: 1px solid var(--border);
+  flex: none; }
+.bar .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .pill { flex: none; font-size: 0.85em; padding: 0 6px; border-radius: 8px; background: var(--hover); color: var(--fgMuted); }
+.bar .spacer { flex: 1; }
+.body { flex: 1; overflow: auto; min-height: 0; padding-bottom: 12px; }
+.error { padding: 10px; color: var(--danger); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }

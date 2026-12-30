@@ -1,0 +1,32 @@
+import Foundation
+// T9 골든: 실제 파일에 없는 경우(분할·편집기·diff·확대·제목·색·scope 없음·탭만 닫은 세션·한글 경로)를
+// 현행 Swift 타입으로 인코드한다. 인자: <출력 폴더>
+let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let a = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+let b = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+let c = UUID(uuidString: "01234567-89AB-CDEF-0123-456789ABCDEF")!
+let s1 = UUID(uuidString: "99999999-8888-7777-6666-555555555555")!
+let s2 = UUID(uuidString: "12121212-3434-5656-7878-909090909090")!
+let tree = PaneNode.split(id: s1, axis: .vertical, ratio: 0.375,
+    first: .leaf(id: a, content: .terminal("w1")),
+    second: .split(id: s2, axis: .horizontal, ratio: 0.5,
+        first: .leaf(id: b, content: .editor(path: "/tmp/프로젝트/main.rs")),
+        second: .leaf(id: c, content: .diff(root: "/tmp/프로젝트", path: "src/a b.rs", staged: true))))
+var t1 = WorkspaceTab(title: "제목 \"따옴표\"", root: tree, focusedPane: b, zoomedPane: c, pinned: true, color: "blue", scope: "/tmp/프로젝트")
+t1.id = UUID(uuidString: "FEDCBA98-7654-3210-FEDC-BA9876543210")!
+var t2 = WorkspaceTab(root: .leaf(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, content: .terminal("w2")))
+t2.id = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+var layout = WorkspaceLayout()
+layout.tabs = [t1, t2]
+layout.activeScope = ""
+layout.selection = ["": t2.id, "/tmp/프로젝트": t1.id]
+layout.sessionScopes = ["w1": "/tmp/프로젝트"]
+layout.recentScopes = ["/tmp/프로젝트": "/tmp/프로젝트.worktrees/feat-x"]
+layout.dismissedSessions = ["w7", "w8"]
+try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+try! JSONEncoder().encode(layout).write(to: dir.appendingPathComponent("workspace-layout.json"))
+var registry = ProjectRegistry()
+registry.projects = [WorkspaceProject(path: "/tmp/프로젝트", name: "이름 있는 프로젝트", addedAt: Date(timeIntervalSinceReferenceDate: 816572178.091145)),
+                     WorkspaceProject(path: "/tmp/other", addedAt: Date(timeIntervalSinceReferenceDate: 0.5))]
+try! JSONEncoder().encode(registry).write(to: dir.appendingPathComponent("workspace-projects.json"))
+print("golden written")

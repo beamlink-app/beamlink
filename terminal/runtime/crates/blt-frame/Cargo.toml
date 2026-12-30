@@ -1,0 +1,17 @@
+[package]
+name = "blt-frame"
+version = "0.0.0"
+edition = "2021"
+description = "BeamLink terminal frame encoder: cell grid diff to TerminalAnsi bytes (derived from herdr v0.9.5)"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+# Requirement strings from herdr v0.9.5 Cargo.toml; versions pinned to its Cargo.lock.
+ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
+tracing = "0.1.44"
+unicode-width = "0.2"
+
+[dev-dependencies]
+# render_ansi's replay test feeds the encoded bytes to a real Ghostty terminal.
+ghostty-vt = { path = "../ghostty-vt" }

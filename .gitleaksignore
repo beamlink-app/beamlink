@@ -1,0 +1,20 @@
+# Test keys, WebSocket test values and a bundled library that look like secrets.
+# One entry per finding (file:rule:line), so anything new is still reported.
+crates/beamlink-app/src/ext/assets/files/mermaid.js:generic-api-key:665
+crates/beamlink-app/src/web/server.rs:generic-api-key:1202
+crates/beamlink-app/src/web/server.rs:generic-api-key:1506
+crates/beamlink-app/src/web/server.rs:generic-api-key:1618
+crates/beamlink-host/tests/golden/host_session_v1.txt:generic-api-key:70
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:17
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:19
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:21
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:22
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:23
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:24
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:25
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:26
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:27
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:28
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:29
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:30
+crates/beamlink-quic/tests/golden/credential_v1.txt:private-key:31

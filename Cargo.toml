@@ -1,0 +1,65 @@
+# BeamLink Mac app — Rust workspace (Rust/GPUI).
+#
+# terminal/runtime stays its own workspace (own Cargo.lock and Ghostty pin) and
+# is never a member here.
+[workspace]
+resolver = "3"
+members = [
+    "crates/beamlink-protocol",
+    "crates/beamlink-quic",
+    "crates/beamlink-media",
+    "crates/beamlink-host",
+    "crates/beamlink-virtual-display",
+    "crates/beamlink-git",
+    "crates/beamlink-usage",
+    "crates/beamlink-app",
+]
+
+[workspace.package]
+version = "0.12.0-beta.75"
+edition = "2024"
+rust-version = "1.96"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Same versions the shipped terminal runtime already locks
+# (terminal/runtime/Cargo.lock), so no new third-party release enters here.
+thiserror = "2.0.21"
+uuid = "1.29.2"
+# dlopen/dlsym and socket address types for the msquic FFI (beamlink-quic).
+libc = "0.2.190"
+# Pairing token (beamlink-host): 32 random bytes -> base64url, the Mac
+# keeps only the SHA-256 hex. Same versions as terminal/runtime/Cargo.lock.
+sha2 = "0.10.9"
+base64 = "0.22.1"
+getrandom = "0.3.4"
+# NSPasteboard, NSScreen, NSFileManager and the NSString path helpers
+# (beamlink-host W6, macOS only). All are stable releases published more than
+# a month ago (objc2 0.6.4 on 2026-02-26, objc2-foundation and objc2-app-kit
+# 0.3.2 on 2025-10-04). Each crate picks its own features.
+objc2 = "0.6.4"
+objc2-foundation = { version = "0.3.2", default-features = false }
+objc2-app-kit = { version = "0.3.2", default-features = false }
+# Screen capture, H.264 encoding. Same objc2 0.3.2 series as above, published 2025-10-04.
+# Each crate picks its own features.
+objc2-screen-capture-kit = { version = "0.3.2", default-features = false }
+objc2-video-toolbox = { version = "0.3.2", default-features = false }
+# GUI (S3). Upstream crates.io release 0.2.2 (published 2025-10-22). macOS needs
+# only font-kit; the Linux/Windows backends stay off. The source is not
+# committed: scripts/fetch-gpui.sh downloads the crate (checksum from
+# Cargo.lock) into git-ignored third_party/gpui and applies patches/gpui/*.patch;
+# [patch.crates-io] below points there. Run `make fetch-gpui` once after clone.
+gpui = { version = "=0.2.2", default-features = false, features = ["font-kit"] }
+
+[patch.crates-io]
+gpui = { path = "third_party/gpui" }
+
+[workspace.lints.rust]
+# deny, not forbid: FFI crates (msquic, objc2, Sparkle) opt out per crate
+# with #![allow(unsafe_code)].
+unsafe_code = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

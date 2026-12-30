@@ -1,0 +1,147 @@
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -589,6 +589,10 @@
+         raster_bounds: Bounds<DevicePixels>,
+     ) -> Result<(Size<DevicePixels>, Vec<u8>)>;
+     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout;
++    /// BeamLink 패치 0005: 이 색으로 그릴 글자의 획 굵기 보정 단계(기본 0 = 보정 없음).
++    fn glyph_dilation_for_color(&self, _color: crate::Hsla) -> u8 {
++        0
++    }
+ }
+ 
+ pub(crate) struct NoopTextSystem;
+--- a/src/platform/mac/text_system.rs
++++ b/src/platform/mac/text_system.rs
+@@ -185,8 +185,43 @@
+     fn layout_line(&self, text: &str, font_size: Pixels, font_runs: &[FontRun]) -> LineLayout {
+         self.0.write().layout_line(text, font_size, font_runs)
+     }
++
++    /// BeamLink 패치 0005: CoreGraphics font smoothing 은 글자색 밝기에 따라 획을 굵게 한다. 같은 규칙으로
++    /// 0~4 단계를 고른다(사용자가 smoothing 을 끈 `AppleFontSmoothing = 0` 이면 0).
++    fn glyph_dilation_for_color(&self, color: crate::Hsla) -> u8 {
++        if !font_smoothing_allowed_by_user() {
++            return 0;
++        }
++        let rgba: crate::Rgba = color.into();
++        let luminance = 0.2126 * rgba.r + 0.7152 * rgba.g + 0.0722 * rgba.b;
++        let level = ((4.0 * luminance) + 0.5).floor() as i32;
++        level.clamp(0, 4) as u8
++    }
+ }
+ 
++/// BeamLink 패치 0005: 사용자가 font smoothing 을 끄지 않았는가(`AppleFontSmoothing` 이 정확히 0 일 때만 끔).
++fn font_smoothing_allowed_by_user() -> bool {
++    static ALLOWED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ALLOWED.get_or_init(|| {
++        use core_foundation::base::CFType;
++        use core_foundation_sys::preferences::{
++            CFPreferencesCopyAppValue, kCFPreferencesCurrentApplication,
++        };
++        let key = CFString::new("AppleFontSmoothing");
++        let value_ref = unsafe {
++            CFPreferencesCopyAppValue(key.as_concrete_TypeRef(), kCFPreferencesCurrentApplication)
++        };
++        if value_ref.is_null() {
++            return true;
++        }
++        let value = unsafe { CFType::wrap_under_create_rule(value_ref) };
++        let Some(number) = value.downcast_into::<CFNumber>() else {
++            return true;
++        };
++        number.to_i64() != Some(0)
++    })
++}
++
+ impl MacTextSystemState {
+     fn add_fonts(&mut self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
+         let fonts = fonts
+@@ -400,13 +435,21 @@
+                 .subpixel_variant
+                 .map(|v| v as f32 / SUBPIXEL_VARIANTS_X as f32);
+             cx.set_text_drawing_mode(CGTextDrawingMode::CGTextFill);
+-            cx.set_gray_fill_color(0.0, 1.0);
+             cx.set_allows_antialiasing(true);
+             cx.set_should_antialias(true);
+             cx.set_allows_font_subpixel_positioning(true);
+             cx.set_should_subpixel_position_fonts(true);
+             cx.set_allows_font_subpixel_quantization(false);
+             cx.set_should_subpixel_quantize_fonts(false);
++            // BeamLink 패치 0005: 굵기 단계가 있으면 smoothing 을 켜고 그 밝기의 회색으로 그린다 — CoreGraphics 가
++            // 채우는 색의 밝기로 획 굵기를 정하므로, 알파만 남기는 문맥에서도 그 글자색의 굵기가 coverage 에 담긴다.
++            if params.dilation > 0 {
++                cx.set_allows_font_smoothing(true);
++                cx.set_should_smooth_fonts(true);
++                cx.set_gray_fill_color(params.dilation as CGFloat * 0.25, 1.0);
++            } else {
++                cx.set_gray_fill_color(0.0, 1.0);
++            }
+             self.fonts[params.font_id.0]
+                 .native_font()
+                 .clone_with_font_size(f32::from(params.font_size) as CGFloat)
+--- a/src/text_system.rs
++++ b/src/text_system.rs
+@@ -303,6 +303,11 @@
+             wrapper: Some(wrapper),
+             text_system: self.clone(),
+         }
++    }
++
++    /// BeamLink 패치 0005: 이 색으로 그릴 글자의 획 굵기 보정 단계.
++    pub(crate) fn glyph_dilation_for_color(&self, color: Hsla) -> u8 {
++        self.platform_text_system.glyph_dilation_for_color(color)
+     }
+ 
+     /// Get the rasterized size and location of a specific, rendered glyph.
+@@ -767,6 +772,8 @@
+     pub(crate) subpixel_variant: Point<u8>,
+     pub(crate) scale_factor: f32,
+     pub(crate) is_emoji: bool,
++    /// BeamLink 패치 0005: 글자 색 밝기에 따른 획 굵기 보정 단계(0 = 보정 없음, macOS 0~4).
++    pub(crate) dilation: u8,
+ }
+ 
+ impl Eq for RenderGlyphParams {}
+@@ -779,6 +786,7 @@
+         self.subpixel_variant.hash(state);
+         self.scale_factor.to_bits().hash(state);
+         self.is_emoji.hash(state);
++        self.dilation.hash(state);
+     }
+ }
+ 
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -2971,6 +2971,15 @@
+             x: (glyph_origin.x.0.fract() * SUBPIXEL_VARIANTS_X as f32).floor() as u8,
+             y: (glyph_origin.y.0.fract() * SUBPIXEL_VARIANTS_Y as f32).floor() as u8,
+         };
++        /* BeamLink 패치 0005 — 글자 색 밝기에 따라 획을 굵게(macOS font smoothing)
++         * 변경 전 정책: 단색 글자는 색과 상관없이 늘 검정으로 채워 래스터한 회색 알파를 썼다. CoreGraphics
++         *   smoothing 은 채우는 색이 밝을수록 획을 굵게 하므로, 밝은 글자도 어두운 글자의 가는 획으로 그려졌다.
++         * 변경 후 정책: 그릴 색(요소 불투명도 곱하기 전)의 밝기로 굵기 보정 단계를 정해 래스터 키에 싣고, 그
++         *   밝기로 채워 래스터한다. macOS 는 사용자 설정 AppleFontSmoothing 이 0 이 아니면 밝을수록 0~4 단계.
++         * 변경 이유: 다크 모드의 흰 글자가 얇고 회색빛으로 보였다(사용자 보고 2026-12-14). 실측: 다크 바탕 흰
++         *   글자 잉크량이 AppKit 의 0.88배 → 패치 뒤 1.00배. upstream gpui 와 같은 방식.
++         * 영향 범위: 이모지 밖 모든 글자의 래스터(밝은 글자일수록 획이 굵어짐). 레이아웃·위치는 그대로. */
++        let dilation = self.text_system().glyph_dilation_for_color(color);
+         let params = RenderGlyphParams {
+             font_id,
+             glyph_id,
+@@ -2978,6 +2987,7 @@
+             subpixel_variant,
+             scale_factor,
+             is_emoji: false,
++            dilation,
+         };
+ 
+         let raster_bounds = self.text_system().raster_bounds(&params)?;
+@@ -3034,6 +3044,7 @@
+             subpixel_variant: Default::default(),
+             scale_factor,
+             is_emoji: true,
++            dilation: 0,
+         };
+ 
+         let raster_bounds = self.text_system().raster_bounds(&params)?;

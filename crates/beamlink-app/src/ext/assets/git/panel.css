@@ -1,0 +1,111 @@
+/* git 패널. 구성은 현행 Mac 앱 Git 화면(머리줄·커밋 상자·변경 목록)에 이력·stash 를 더했다. */
+#app { display: flex; flex-direction: column; height: 100%; }
+.header { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--border);
+  flex: none; }
+.branch { display: flex; align-items: center; gap: 4px; min-width: 0; border: none; background: transparent; font-weight: 600;
+  padding: 0 4px; }
+.branch .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync { font-size: 0.85em; color: var(--fgMuted); white-space: nowrap; }
+.spacer { flex: 1; }
+.busy { font-size: 0.85em; color: var(--fgMuted); white-space: nowrap; margin-right: 2px; }
+.tabs { display: flex; gap: 2px; padding: 4px 8px 0; flex: none; }
+.tab { border: none; background: transparent; color: var(--fgMuted); border-radius: 5px 5px 0 0; padding: 3px 10px; }
+.tab.on { color: var(--fg); background: var(--surface); }
+.scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.banner { margin: 8px 10px 0; padding: 6px 8px; border-radius: 6px; background: var(--accentSoft); display: flex; gap: 6px;
+  align-items: center; }
+.banner .text { flex: 1; font-weight: 600; }
+.error { margin: 8px 10px 0; color: var(--danger); font-size: 0.9em; white-space: pre-wrap; -webkit-user-select: text;
+  user-select: text; }
+.commit { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+.commit textarea { min-height: 52px; max-height: 120px; resize: vertical; font-size: 12px; }
+.commit .row { display: flex; align-items: center; gap: 8px; }
+.commit label { display: flex; align-items: center; gap: 4px; color: var(--fgMuted); font-size: 0.9em; }
+.section { display: flex; align-items: center; gap: 6px; padding: 8px 10px 3px; color: var(--fgDim); font-size: 0.85em;
+  font-weight: 600; text-transform: none; }
+.section .count { color: var(--fgDim); font-weight: 400; }
+.file { display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 4px; padding: 0 6px; border-radius: 5px; }
+.file:hover { background: var(--hover); }
+.file .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 70%; }
+.file .name.deleted { text-decoration: line-through; color: var(--fgMuted); }
+.file .folder { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fgDim);
+  font-size: 0.85em; }
+.file .badge { flex: none; width: 14px; text-align: center; font-weight: 700; font-size: 0.8em; }
+.badge.M, .badge.T { color: var(--warning); }
+.badge.A, .badge.U { color: rgb(70,170,90); }
+.badge.D, .badge\! { color: var(--danger); }
+.badge.R { color: var(--accent); }
+.pr { display: flex; align-items: center; gap: 8px; margin: 6px 4px 0; padding: 4px 6px; border-radius: 5px; cursor: pointer; }
+.pr:hover { background: var(--hover); }
+.pr .glyph { color: rgb(150,100,220); }
+.pr .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr .sub { font-size: 0.85em; color: var(--fgMuted); }
+.note { padding: 6px 12px; color: var(--fgDim); font-size: 0.9em; }
+.stash { display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 4px; padding: 0 6px; border-radius: 5px; }
+.stash:hover { background: var(--hover); }
+.stash .msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter { padding: 8px 10px 4px; flex: none; }
+.commit-row { display: flex; align-items: center; gap: 6px; height: 26px; padding-right: 8px; }
+.commit-row:hover, .commit-row.open { background: var(--hover); }
+.commit-row svg { flex: none; }
+.commit-row .subject { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commit-row .meta { flex: none; color: var(--fgDim); font-size: 0.85em; }
+.ref { flex: none; font-size: 0.78em; padding: 0 5px; border-radius: 8px; background: var(--accentSoft); color: var(--fg);
+  max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref.tag { background: rgba(224,160,48,0.25); }
+.up { flex: none; color: var(--accent); font-size: 0.85em; }
+.detail { padding: 6px 10px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.detail .body { white-space: pre-wrap; margin: 4px 0 8px; -webkit-user-select: text; user-select: text; }
+.detail .who { color: var(--fgMuted); font-size: 0.85em; }
+.detail .diff { margin: 0 -10px; overflow-x: auto; }
+
+/* 대상 바 · PR 탭 · 실행 탭 */
+.target { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--border);
+  font-size: 0.85em; color: var(--fgMuted); flex: none; }
+.target .kind { flex: none; padding: 0 5px; border-radius: 8px; background: var(--hover); }
+.target .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.target .spacer { flex: 1; }
+.pr-toolbar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
+.chip { border: 1px solid var(--border); background: transparent; color: var(--fgMuted); height: 20px; padding: 0 8px;
+  border-radius: 10px; font-size: 0.85em; }
+.chip.on { background: var(--accentSoft); color: var(--fg); border-color: var(--accent); }
+.pr-current { display: flex; align-items: center; gap: 6px; margin: 6px 4px 0; padding: 5px 6px; border-radius: 5px;
+  background: var(--surface); cursor: pointer; }
+.pr-current:hover { background: var(--hover); }
+.pr-current .kind { flex: none; font-size: 0.8em; color: var(--fgDim); }
+.pr-current .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row { display: flex; align-items: center; gap: 6px; height: 26px; margin: 0 4px; padding: 0 6px; border-radius: 5px; }
+.pr-row:hover { background: var(--hover); }
+.pr-row .num { flex: none; color: var(--fgDim); font-size: 0.85em; }
+.pr-row .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row .meta { flex: none; color: var(--fgDim); font-size: 0.85em; }
+.pill { flex: none; font-size: 0.78em; padding: 0 6px; border-radius: 8px; background: var(--hover); color: var(--fgMuted); }
+.pill.open { background: rgba(70,170,90,0.22); color: var(--fg); }
+.pill.merged { background: rgba(150,100,220,0.25); color: var(--fg); }
+.pill.draft { background: var(--hover); }
+.pr-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.pr-form textarea { min-height: 60px; resize: vertical; }
+.pr-form label { display: flex; align-items: center; gap: 4px; color: var(--fgMuted); font-size: 0.9em; }
+.pr-form .row { display: flex; align-items: center; gap: 6px; }
+.pr-form .spacer, .pr-comment .spacer { flex: 1; }
+.pr-back { padding: 6px 8px 0; }
+.pr-head { padding: 4px 10px 6px; }
+.pr-title { font-weight: 600; }
+.pr-sub { display: flex; align-items: center; gap: 6px; color: var(--fgMuted); font-size: 0.85em; flex-wrap: wrap; }
+.pr-body { padding: 0 10px 8px; white-space: pre-wrap; }
+.pr-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 10px 8px; }
+.pr-actions .merge-opt { display: flex; align-items: center; gap: 4px; color: var(--fgMuted); font-size: 0.85em; }
+.comment { padding: 5px 10px; border-top: 1px solid var(--border); }
+.comment .who { color: var(--fgDim); font-size: 0.85em; }
+.comment .text { white-space: pre-wrap; }
+.pr-comment { padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pr-comment textarea { min-height: 54px; resize: vertical; }
+.pr-comment .row { display: flex; }
+.run-row { display: flex; align-items: center; gap: 6px; height: 26px; margin: 0 4px; padding: 0 6px; border-radius: 5px; }
+.run-row:hover { background: var(--hover); }
+.run-row .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-row .meta { flex: none; color: var(--fgDim); font-size: 0.85em; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--fgDim); }
+.dot.ok { background: rgb(70,170,90); }
+.dot.bad { background: var(--danger); }
+.dot.running { background: var(--warning); }

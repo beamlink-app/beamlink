@@ -1,0 +1,21 @@
+diff --git a/src/window.rs b/src/window.rs
+index 6d74a0e..625b041 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -2957,7 +2957,15 @@ impl Window {
+ 
+         let element_opacity = self.element_opacity();
+         let scale_factor = self.scale_factor();
+-        let glyph_origin = origin.scale(scale_factor);
++        let mut glyph_origin = origin.scale(scale_factor);
++        /* BeamLink 패치 0001 — 글자 기준선을 세로 화소에 맞춘다
++         * 변경 전 정책: 기준선의 세로 소수 위치를 서브픽셀 변형(macOS 4단계)으로 그대로 그렸다.
++         * 변경 후 정책: 세로 위치는 가장 가까운 화면 화소로 반올림해 그린다(세로 변형은 항상 0). 가로 서브픽셀은 그대로.
++         * 변경 이유: AppKit·SwiftUI 는 기준선을 화소에 맞춰 그린다. 기준선이 반 화소에 걸리면 같은 글꼴·같은
++         *   래스터 설정이어도 획이 위아래로 번져, Swift 판과 화소 대조에서 글자마다 차이 덩어리가 났다
++         *   (2026-12-06 오프라인 래스터 대조).
++         * 영향 범위: 모든 단색 글자(이모지 제외)의 세로 위치가 최대 0.5 화소 움직인다. 레이아웃은 그대로. */
++        glyph_origin.y = ScaledPixels(glyph_origin.y.0.round());
+ 
+         let subpixel_variant = Point {
+             x: (glyph_origin.x.0.fract() * SUBPIXEL_VARIANTS_X as f32).floor() as u8,

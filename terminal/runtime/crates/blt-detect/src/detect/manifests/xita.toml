@@ -1,0 +1,47 @@
+# Derived from herdr v0.9.5 (2ecf19a) src/detect/manifests/xita.toml, Apache-2.0.
+# Modified by BeamLink: bundled as-is; BeamLink has no remote manifest updates.
+
+# BeamLink: xita agent CLI (github.com/xita-app/core, xita-cli tui.rs).
+# Signals xita already shows every terminal, nothing BeamLink-specific:
+# - tab title (OSC 0): a braille spinner (⠋⠙⠹⠸⠼⠴⠦⠧) while a turn runs, ✳ while it waits for input
+#   (tab_title / SPIN).
+# - the approval box (draw_approval): " <tool> 실행을 허용할까요?" / " Allow <tool>?" above
+#   "  y 허용 · a 이 세션 동안 …" / "  y allow · a allow this kind …". The turn keeps running (the
+#   title still spins), so the box outranks the title.
+id = "xita"
+version = "2026.11.11.1"
+min_engine_version = 2
+updated_at = "2026-11-11T00:00:00Z"
+
+[[rules]]
+id = "tool_approval"
+state = "blocked"
+priority = 1050
+region = "bottom_non_empty_lines(20)"
+visible_blocker = true
+any = [
+  { all = [
+    { line_regex = ['^\s*\S+ 실행을 허용할까요\?\s*$'] },
+    { line_regex = ['^\s*y 허용 · a 이 세션 동안'] },
+  ] },
+  { all = [
+    { line_regex = ['^\s*Allow \S+\?\s*$'] },
+    { line_regex = ['^\s*y allow · a allow this kind'] },
+  ] },
+]
+
+[[rules]]
+id = "osc_title_working"
+state = "working"
+priority = 900
+region = "osc_title"
+visible_working = true
+regex = ['^[⠋⠙⠹⠸⠼⠴⠦⠧]\s']
+
+[[rules]]
+id = "osc_title_idle"
+state = "idle"
+priority = 880
+region = "osc_title"
+visible_idle = true
+regex = ['^✳\s']

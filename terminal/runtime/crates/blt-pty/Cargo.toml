@@ -1,0 +1,17 @@
+[package]
+name = "blt-pty"
+version = "0.0.0"
+edition = "2021"
+description = "BeamLink terminal PTY: spawn, I/O actor, resize, exit, pane environment (derived from herdr v0.9.5)"
+license = "Apache-2.0"
+publish = false
+
+# Requirement strings follow herdr v0.9.5's Cargo.toml; versions are pinned in
+# Cargo.lock to the ones herdr's lock shipped. herdr patched portable-pty via
+# [patch.crates-io], but every patch (vendor/portable-pty.patches.md 0001-0004)
+# is Windows-only, so plain crates.io 0.9.0 is the same code on macOS.
+[dependencies]
+bytes = "1"
+libc = "0.2"
+portable-pty = "=0.9.0"
+tracing = "0.1.44"

@@ -1,0 +1,20 @@
+# git·파일 백엔드.
+# gpui 에 의존하지 않는 순수 Rust — 워크스페이스 창·내장 기능 웹 표면이 함께 쓴다.
+# 폰 BLT1 읽기 도구(beamlink-host terminal/tools)는 폰 계약이라 이 crate 로 옮기지 않는다.
+[package]
+name = "beamlink-git"
+description = "BeamLink workspace git and file backend (system git, no prompts)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# .beamlink/worktree.json 을 Swift JSONSerialization 과 같은 규칙으로 읽는다(새 JSON crate 없이).
+beamlink-protocol = { path = "../beamlink-protocol" }
+# 이름 바꾸기·옮기기를 "대상이 없을 때만" 한 번에(renamex_np RENAME_EXCL). 0.2.190 은 이미 Cargo.lock 에 있다.
+libc = "0.2.190"
+
+[lints]
+workspace = true

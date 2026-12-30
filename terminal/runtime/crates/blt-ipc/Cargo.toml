@@ -1,0 +1,11 @@
+[package]
+name = "blt-ipc"
+version = "0.0.0"
+edition = "2021"
+description = "BeamLink BLT1 framing shared by the terminal runtime and the Host (std only)"
+license = "Apache-2.0"
+publish = false
+
+# No dependencies on purpose: the Host links this crate without pulling in the
+# runtime's libghostty-vt and UI dependencies.
+[dependencies]

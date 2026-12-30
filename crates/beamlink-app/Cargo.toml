@@ -1,0 +1,193 @@
+# BeamLink Mac GUI. The executable keeps the Swift
+# bundle's name (Info.plist CFBundleExecutable = BeamLinkApp) so the bundle
+# layout and the runtime host path (`--terminal-host`) stay the same.
+[package]
+name = "beamlink-app"
+description = "BeamLink Mac app: menu bar app shell, main window and workspace window (GPUI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "BeamLinkApp"
+path = "src/main.rs"
+
+[dependencies]
+# `--terminal-host` mode lives with the rest of the runtime launch code.
+beamlink-host = { path = "../beamlink-host" }
+# trusted_devices.json is read with the same JSON reader as the host.
+beamlink-protocol = { path = "../beamlink-protocol" }
+# 워크스페이스 git·파일 백엔드 — 앱 안 git 호출은 모두 이 crate 를 거친다.
+beamlink-git = { path = "../beamlink-git" }
+# AI 사용량 수집·캐시·계산 — 상태바 배지·팝오버가 쓴다.
+beamlink-usage = { path = "../beamlink-usage" }
+# 원격 머신 클라이언트(지문 고정 QUIC) — 다른 Mac 의 Host 에 붙는다(docs/remote-machines/PLAN.md).
+beamlink-quic = { path = "../beamlink-quic" }
+# gui.sock BLT1 codec — the same single-source crate the runtime and host use (port decision 5).
+blt-ipc = { path = "../../terminal/runtime/crates/blt-ipc" }
+# Workspace terminal mirror: the runtime's own libghostty-vt binding at the
+# runtime's pin — path dependency, no copy (port decision 4). Its dependencies resolve to the
+# versions terminal/runtime/Cargo.lock already ships. Building it needs Zig 0.16 and the
+# fetched Ghostty source (third_party/libghostty-vt), like the runtime.
+ghostty-vt = { path = "../../terminal/runtime/crates/ghostty-vt" }
+# Push payload sealing, AES-256-GCM. Already in Cargo.lock through other crates.
+ring = "0.17.14"
+# 브라우저 화면 보기의 WebRTC 후보 주소에서 켜진 인터페이스만 고른다(IFF_UP) — host 와 같은 workspace 버전.
+libc = { workspace = true }
+# Web access tokens and the WebSocket accept value — same workspace
+# version the host uses for device tokens.
+base64 = { workspace = true }
+# Web page asset ETags — same workspace version as the host.
+sha2 = { workspace = true }
+gpui = { workspace = true }
+# gpui pins the activation policy to Regular and has no per-window hide, app
+# icon or save panel, so the shell reaches AppKit directly.
+# raw-window-handle 0.6.2 is already in Cargo.lock through gpui.
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true, features = [
+    "std",
+    "NSArray",
+    # Legacy trusted devices stored as Data in UserDefaults.
+    "NSData",
+    # App version and the .app check on the settings page.
+    "NSBundle",
+    # Relative "Last connected" time on the trusted devices page.
+    "NSDate",
+    "NSFormatter",
+    # Log row time HH:mm:ss.SSS.
+    "NSDateFormatter",
+    "NSRelativeDateTimeFormatter",
+    # NSPoint for the popup picker location.
+    "NSGeometry",
+    # Mac display name for the sidebar and pairing card.
+    "NSHost",
+    # "Follow system" language: first preferred language.
+    "NSLocale",
+    "NSString",
+    "NSURL",
+    "NSUserDefaults",
+    # Private session: screen number lookup, screen-change observer.
+    "NSDictionary",
+    "NSValue",
+    "NSNotification",
+    "NSOperation",
+    "NSEnumerator",
+    # Push relay POST — NSURLSession instead of an HTTP crate.
+    "NSURLSession",
+    "NSURLRequest",
+    "NSURLResponse",
+    # Login item registration failure text.
+    "NSError",
+    "block2",
+] }
+# Menu bar extra, save panel and the standard app/window menu actions.
+objc2-app-kit = { workspace = true, features = [
+    "std",
+    # Confirmation and notice sheets.
+    "NSAlert",
+    "block2",
+    "NSApplication",
+    "NSBitmapImageRep",
+    "NSButton",
+    "NSCell",
+    "NSColor",
+    "NSControl",
+    # NSFontWeight for SF Symbol configurations.
+    "NSFontDescriptor",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSHelpManager",
+    "NSImage",
+    "NSImageRep",
+    "NSMenu",
+    "NSMenuItem",
+    "NSPanel",
+    "NSResponder",
+    "NSRunningApplication",
+    # Web access sign-in link copy, files copied in Finder (⌘V into a terminal).
+    "NSPasteboard",
+    "NSPasteboardItem",
+    "NSSavePanel",
+    # Private session overlay fallback per physical monitor.
+    "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    # Clear the IME composition when a text field commits it.
+    "NSTextInputContext",
+    "NSView",
+    # Translucent main-window sidebar like Swift's .listStyle(.sidebar).
+    "NSVisualEffectView",
+    "NSGraphics",
+    "NSWindow",
+    # CGFloat for the status item length (already in Cargo.lock through objc2-app-kit).
+    "objc2-core-foundation",
+] }
+raw-window-handle = "0.6.2"
+# 브라우저 화면 보기의 WebRTC 송신: I/O 없는 상태 기계라 우리 스레드·UDP 소켓에 붙인다.
+# 0.25.0(2026-11-03) 고정. 암호화는 Apple CryptoKit(apple-crypto, swift-rs 로 링크) — OpenSSL·C 빌드 없음.
+str0m = { version = "=0.25.0", default-features = false, features = ["apple-crypto"] }
+# 내장 기능 웹 표면: WKWebView·커스텀 스킴·응답형 메시지 핸들러.
+# 0.3.2(2025-10-04) — 이미 쓰는 objc2-app-kit·objc2-foundation 0.3.2 와 같은 계열. wry 같은 래퍼는 쓰지 않는다.
+objc2-web-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-app-kit",
+    # initWithFrame:configuration: 의 CGRect.
+    "objc2-core-foundation",
+    "WKContentWorld",
+    "WKFrameInfo",
+    # loadRequest: 가 돌려주는 WKNavigation.
+    "WKNavigation",
+    "WKNavigationAction",
+    "WKNavigationDelegate",
+    "WKPreferences",
+    "WKScriptMessage",
+    "WKScriptMessageHandlerWithReply",
+    # 라이브 캔버스: 고른 요소 스크린샷, 페이지의 새 창·alert·confirm.
+    "WKSnapshotConfiguration",
+    "WKUIDelegate",
+    "WKWindowFeatures",
+    "WKURLSchemeHandler",
+    "WKURLSchemeTask",
+    "WKUserContentController",
+    "WKUserScript",
+    "WKWebView",
+    "WKWebViewConfiguration",
+    "WKWebsiteDataStore",
+] }
+# NSAlert sheet completion handler. block2 0.6.2 is already in Cargo.lock
+# through beamlink-host and objc2-app-kit.
+block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+# 웹 표면 위 gpui 토스트·툴팁 자리를 웹뷰 마스크로 뚫는 경로. 0.3.2(2025-10-04) 는
+# beamlink-host 를 통해 이미 Cargo.lock 에 있다.
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CGAffineTransform",
+    "CGPath",
+] }
+# SF Symbol masks become gpui RenderImage frames. image 0.25.10 is
+# already in Cargo.lock through gpui; no image codecs are needed.
+image = { version = "0.25.10", default-features = false }
+# 음성 입력·전사 엔진: transcribe.cpp(MIT, ggml)
+# 의 공식 Rust 바인딩. 0.6.0(2026-12-07) 고정 — 0.x 라 API 가 자주 바뀐다. Cohere Transcribe 2(cohere_v2) 지원이 이 판부터라
+# 한 달 규칙의 예외로 올렸다(2026-12-16). Apple Silicon 은 Metal. 모델은 앱에 넣지 않고
+# 처음 쓸 때 내려받는다. 빌드에 cmake·libclang(bindgen)이 필요하다.
+transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }
+# 마이크 녹음(AVAudioEngine 입력 탭). 0.3.2(2025-10-04) — 이미 쓰는 objc2 0.3.2 계열.
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "AVAudioBuffer",
+    "AVAudioEngine",
+    "AVAudioFormat",
+    "AVAudioIONode",
+    "AVAudioNode",
+    "AVAudioTime",
+    "AVAudioTypes",
+] }
+
+[lints]
+workspace = true

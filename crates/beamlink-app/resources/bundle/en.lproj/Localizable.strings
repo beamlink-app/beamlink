@@ -1,0 +1,114 @@
+/* BeamLink macOS — English localization (base) */
+
+"OK" = "OK";
+"Copy Payload" = "Copy Payload";
+"Copied" = "Copied";
+"Check for Updates…" = "Check for Updates…";
+"Export Diagnostics…" = "Export Diagnostics…";
+"Export Diagnostics" = "Export Diagnostics";
+"Show BeamLink" = "Show BeamLink";
+"Quit BeamLink" = "Quit BeamLink";
+"Settings…" = "Settings…";
+"Settings" = "Settings";
+"Done" = "Done";
+
+"Host" = "Host";
+"Start Listener" = "Start Listener";
+"Stop Listener" = "Stop Listener";
+"Idle" = "Idle";
+"Listening" = "Listening";
+"BeamLink — idle" = "BeamLink — idle";
+"BeamLink — listening" = "BeamLink — listening";
+"BeamLink — client connected" = "BeamLink — client connected";
+"Click Start to begin" = "Click Start to begin";
+"Start listener to show Android pairing QR code." = "Start listener to show Android pairing QR code.";
+"Pairing Request" = "Pairing Request";
+"Approve" = "Approve";
+"Reject" = "Reject";
+"%@ is requesting to connect.\n\nFingerprint: %@\n\nIf you do not decide within 30 seconds, the request will be automatically rejected." = "%@ is requesting to connect.\n\nFingerprint: %@\n\nIf you do not decide within 30 seconds, the request will be automatically rejected.";
+"Connected :%lld" = "Connected :%lld";
+"Listening :%lld" = "Listening :%lld";
+"%lld entries" = "%lld entries";
+"%lld device" = "%lld device";
+"%lld devices" = "%lld devices";
+
+"Overview" = "Overview";
+"Connections" = "Connections";
+"Trusted Devices" = "Trusted Devices";
+"Logs" = "Logs";
+"Android Pairing" = "Android Pairing";
+"Name" = "Name";
+"Port" = "Port";
+"Protocol" = "Protocol";
+"beamlink v1" = "beamlink v1";
+
+"Connection" = "Connection";
+"Active" = "Active";
+"Connection Statistics" = "Connection Statistics";
+"Stream FPS" = "Stream FPS";
+"Video Bitrate" = "Video Bitrate";
+"Quality" = "Quality";
+"Input latency" = "Input latency";
+"Input Latency" = "Input Latency";
+"Host CPU" = "Host CPU";
+"Host Memory" = "Host Memory";
+"Last Session" = "Last Session";
+"peak %@" = "peak %@";
+
+"Recent Logs" = "Recent Logs";
+"View All" = "View All";
+"Level" = "Level";
+"All" = "All";
+"INFO" = "INFO";
+"WARN" = "WARN";
+"ERROR" = "ERROR";
+"DEBUG" = "DEBUG";
+"OK" = "OK";
+
+"Certificate" = "Certificate";
+"Rotate" = "Rotate";
+"Rotate Certificate" = "Rotate Certificate";
+"No certificate" = "No certificate";
+"Fingerprint" = "Fingerprint";
+
+"Network" = "Network";
+"Current Port" = "Current Port";
+"Default Port" = "Default Port";
+"Enter a port between 1024 and 65535." = "Enter a port between 1024 and 65535.";
+"Video" = "Video";
+"Codec" = "Codec";
+"HEVC uses hardware encode when available and falls back to H.264." = "HEVC uses hardware encode when available and falls back to H.264.";
+"HEVC requires hardware encode; encoder falls back to H.264 automatically." = "HEVC requires hardware encode; encoder falls back to H.264 automatically.";
+"Startup" = "Startup";
+"Start listener on app launch" = "Start listener on app launch";
+"Virtual Screens" = "Virtual Screens";
+"Carry open windows to the virtual screens" = "Carry open windows to the virtual screens";
+"When the client turns on Hide My Screen, BeamLink mirrors the physical layout with one virtual screen per monitor. Each window keeps its size and its place on the monitor it came from, and moves back when the session ends. Full-screen and minimised windows stay put — the remote user will not see them. Turn this off to leave your desktop untouched and start the remote session on an empty screen." = "When the client turns on Hide My Screen, BeamLink mirrors the physical layout with one virtual screen per monitor. Each window keeps its size and its place on the monitor it came from, and moves back when the session ends. Full-screen and minimised windows stay put — the remote user will not see them. Turn this off to leave your desktop untouched and start the remote session on an empty screen.";
+"Debug" = "Debug";
+"Enable Debug Logging" = "Enable Debug Logging";
+"Max Log Entries" = "Max Log Entries";
+
+"No trusted devices yet" = "No trusted devices yet";
+"Devices will appear here after successful pairing" = "Devices will appear here after successful pairing";
+"Remove" = "Remove";
+
+"App" = "App";
+"Version" = "Version";
+"Updates are delivered automatically and installed in-app." = "Updates are delivered automatically and installed in-app.";
+
+"Clear Log" = "Clear Log";
+"View" = "View";
+"BeamLink · %@" = "BeamLink · %@";
+"Diagnostics export failed: %@" = "Diagnostics export failed: %@";
+"Language" = "Language";
+"Follow system" = "Follow system";
+/* Local terminal viewer */
+"BeamLink Terminal" = "BeamLink Terminal";
+"Checking terminal service…" = "Checking terminal service…";
+"Terminal service is not running." = "Terminal service is not running.";
+"Open a terminal once from the BeamLink phone app so the Mac host can install its terminal service, then try again." = "Open a terminal once from the BeamLink phone app so the Mac host can install its terminal service, then try again.";
+"Retry" = "Retry";
+"Local terminal binary not found." = "Local terminal binary not found.";
+"Reinstall or rebuild the app to restore the terminal viewer." = "Reinstall or rebuild the app to restore the terminal viewer.";
+"Detached from the terminal session. Your session keeps running." = "Detached from the terminal session. Your session keeps running.";
+"Reattach" = "Reattach";

@@ -1,0 +1,120 @@
+/* BeamLink 내장 files 에디터 탭. 색은 앱 테마 CSS 변수(common.css). */
+#app { display: flex; flex-direction: column; height: 100%; }
+.bar {
+  display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 26px; flex: none;
+  border-bottom: 1px solid var(--border); color: var(--fgMuted); font-size: 0.9em;
+}
+.bar .spacer { flex: 1; }
+.bar .state.dirty { color: var(--warning); }
+.bar .state.error { color: var(--danger); }
+.bar .chip { height: 20px; padding: 0 8px; font-size: 0.9em; }
+.bar .chip.on { background: var(--accentSoft); border-color: var(--accent); }
+.banner {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; flex: none;
+  background: var(--accentSoft); border-bottom: 1px solid var(--border);
+}
+.banner .text { flex: 1; }
+.body { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.body > .cm-editor { height: 100%; }
+.note { padding: 24px; color: var(--fgMuted); text-align: center; }
+.media { height: 100%; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.media img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* git 줄 표시(HEAD 대비). */
+.cm-gutter.git { width: 4px; }
+.cm-gutter.git .added, .cm-gutter.git .modified, .cm-gutter.git .deleted { width: 3px; height: 100%; }
+.cm-gutter.git .added { background: rgb(70, 170, 90); }
+.cm-gutter.git .modified { background: var(--warning); }
+.cm-gutter.git .deleted { height: 0; border-left: 4px solid transparent; border-top: 4px solid var(--danger); }
+
+/* Markdown 미리보기 — 허용한 요소만 만든다(editor.js). */
+.preview { height: 100%; overflow: auto; padding: 16px 28px; -webkit-user-select: text; user-select: text; cursor: text; }
+.preview h1, .preview h2 { border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.preview code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); padding: 1px 4px; border-radius: 4px; }
+.preview pre { background: var(--surface); padding: 10px 12px; border-radius: 6px; overflow: auto; }
+.preview pre code { background: none; padding: 0; }
+.preview blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--fgMuted); }
+.preview table { border-collapse: collapse; }
+.preview th, .preview td { border: 1px solid var(--border); padding: 3px 8px; }
+.preview .link { color: var(--accent); }
+.preview img, .preview .image { color: var(--fgMuted); }
+
+/* 미리보기 글 폭(설정), 다이어그램(이미지), HTML 정적 미리보기 안내. */
+.preview .doc { margin: 0 auto; }
+.preview .doc.narrow { max-width: 680px; }
+.preview .doc.wide { max-width: 980px; }
+.preview .doc.full { max-width: none; }
+.preview .diagram { margin: 10px 0; text-align: center; }
+.preview .diagram .note { padding: 12px; }
+.preview .diagram-error { color: var(--danger); font-size: 0.9em; }
+.preview img.svg, .media img.svg { max-width: 100%; height: auto; background: transparent; }
+.preview .html-note { font-size: 0.85em; color: var(--fgDim); margin-bottom: 12px; }
+.preview .button-text { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.bar .indent { color: var(--fgDim); }
+.bar button.icon { height: 20px; }
+.note.small { padding: 8px 12px; text-align: left; }
+
+/* 바이너리 hex 보기. */
+.hex-view { height: calc(100% - 32px); overflow: auto; padding: 0 12px 12px; }
+.hex-note { color: var(--fgDim); font-size: 0.85em; padding: 4px 0 8px; }
+.hex { margin: 0; font: calc(var(--font) - 1px) / 1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre; -webkit-user-select: text; user-select: text; }
+
+/* 줄 이동 뒤 잠깐 밝힌 줄. */
+.cm-flash { background: var(--accentSoft) !important; transition: background 0.4s; }
+
+/* 색 견본(색 글자 바로 앞, 누르면 피커). 투명도는 바둑판 위에 보인다. */
+.cm-swatch { display: inline-block; box-sizing: border-box; width: 0.85em; height: 0.85em; margin-right: 0.3em;
+  vertical-align: middle; border-radius: 3px; cursor: pointer; overflow: hidden; box-shadow: inset 0 0 0 1px var(--border);
+  background: repeating-conic-gradient(#bbb 0% 25%, #fff 0% 50%) 0 0 / 6px 6px; }
+.cm-swatch .fill { display: block; width: 100%; height: 100%; }
+
+/* 색 고르기 판. */
+.picker { position: fixed; z-index: 70; width: 212px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,0.35); }
+.picker .plane { position: relative; height: 130px; border-radius: 5px; cursor: crosshair; touch-action: none; }
+.picker .plane .white, .picker .plane .black { position: absolute; inset: 0; border-radius: 5px; }
+.picker .plane .white { background: linear-gradient(to right, #fff, rgba(255,255,255,0)); }
+.picker .plane .black { background: linear-gradient(to top, #000, rgba(0,0,0,0)); }
+.picker .slider { position: relative; height: 12px; border-radius: 6px; cursor: pointer; touch-action: none; }
+.picker .slider.hue { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.picker .slider.alpha { background: repeating-conic-gradient(#bbb 0% 25%, #fff 0% 50%) 0 0 / 8px 8px; }
+.picker .slider.alpha .fill { position: absolute; inset: 0; border-radius: 6px; }
+.picker .knob { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.5); pointer-events: none; }
+.picker .slider .knob { top: 50%; }
+.picker .row { display: flex; align-items: center; gap: 6px; }
+.picker .sample { width: 22px; height: 22px; border-radius: 4px; overflow: hidden; flex: none; box-shadow: inset 0 0 0 1px var(--border);
+  background: repeating-conic-gradient(#bbb 0% 25%, #fff 0% 50%) 0 0 / 8px 8px; }
+.picker .sample .fill { display: block; width: 100%; height: 100%; }
+.picker input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* 에디터 설정 시트(페이지 안, 모든 에디터 탭이 같이 쓴다). */
+.sheet-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.25); display: flex;
+  align-items: flex-start; justify-content: center; padding-top: 36px; }
+.sheet { width: min(420px, 92vw); max-height: calc(100vh - 60px); overflow-y: auto; background: var(--raised);
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.sheet-title { font-weight: 600; }
+.sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0;
+  border-top: 1px solid var(--border); }
+.sheet-label { display: flex; flex-direction: column; gap: 2px; }
+.sheet-help { font-size: 0.85em; color: var(--fgDim); }
+.sheet .segmented { display: flex; }
+.sheet .segmented button { border-radius: 0; margin-left: -1px; min-width: 34px; }
+.sheet .segmented button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+.sheet .segmented button:last-child { border-radius: 0 5px 5px 0; }
+.sheet .segmented button.on { background: var(--accentSoft); border-color: var(--accent); position: relative; }
+.sheet .stepper { display: flex; align-items: center; gap: 6px; }
+.sheet .stepper button { width: 26px; padding: 0; }
+.sheet .stepper .value { min-width: 46px; text-align: center; }
+.sheet .number { width: 70px; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 6px; }
+
+/* 얇은 스크롤바(현행 Swift 에디터의 얇은 막대와 같은 역할): 트랙 없이 둥근 손잡이만. */
+.cm-scroller::-webkit-scrollbar, .preview::-webkit-scrollbar, .hex-view::-webkit-scrollbar { width: 9px; height: 9px; }
+.cm-scroller::-webkit-scrollbar-track, .preview::-webkit-scrollbar-track, .hex-view::-webkit-scrollbar-track { background: transparent; }
+.cm-scroller::-webkit-scrollbar-thumb, .preview::-webkit-scrollbar-thumb, .hex-view::-webkit-scrollbar-thumb {
+  background: rgba(128,128,128,0.35); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+.cm-scroller::-webkit-scrollbar-thumb:hover, .preview::-webkit-scrollbar-thumb:hover { background-color: rgba(128,128,128,0.55); }
+.cm-scroller::-webkit-scrollbar-corner { background: transparent; }

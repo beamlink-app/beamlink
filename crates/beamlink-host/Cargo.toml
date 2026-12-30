@@ -1,0 +1,108 @@
+[package]
+name = "beamlink-host"
+description = "BeamLink Host session core: pairing, device-auth gate, HELLO/VIDEO_CONFIG, PING/telemetry, teardown paths and stats rules, behaviour-compatible with the Swift CLIStreamingSession"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+beamlink-media = { path = "../beamlink-media" }
+beamlink-protocol = { path = "../beamlink-protocol" }
+beamlink-quic = { path = "../beamlink-quic" }
+# 가상 디스플레이 헬퍼 계약(인자·state file·EDID) 단일 출처 — 프레임워크 없는 lib 만 쓴다.
+beamlink-virtual-display = { path = "../beamlink-virtual-display" }
+# BLT1 코덱 단일 출처 — 런타임 workspace 의 의존성 0개
+# crate 라 Host 빌드에 런타임 의존성이 들어오지 않는다.
+blt-ipc = { path = "../../terminal/runtime/crates/blt-ipc" }
+base64.workspace = true
+getrandom.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+# W8: getifaddrs·getnameinfo(터미널 QR 주소)와 Host CLI 의 SIGINT·stdin. W6 까지는
+# 시험 전용(dev)이었다 — 같은 버전이라 lock 은 그대로다.
+libc.workspace = true
+
+# W6 의 macOS 구현(src/macos): 클립보드·화면 목록·파일 관리자·경로 함수. 이 저장소는
+# macOS 전용이라(beamlink-quic 도 macOS dylib 을 연다) target 구분 없이 둔다.
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = [
+    "std",
+    "NSArray",
+    "NSData",
+    "NSDate",
+    "NSDictionary",
+    "NSError",
+    "NSFileManager",
+    "NSObject",
+    "NSPathUtilities",
+    "NSString",
+    "NSURL",
+    "NSValue",
+] }
+objc2-app-kit = { workspace = true, features = ["std", "NSPasteboard"] }
+# 화면 캡처(ScreenCaptureKit)·영상 인코딩(VideoToolbox). 실제 호출은
+# src/macos/{capture,encoder}.rs 에만 있다.
+objc2-screen-capture-kit = { workspace = true, features = [
+    "std",
+    "block2",
+    "dispatch2",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "objc2-core-media",
+    "SCShareableContent",
+    "SCStream",
+] }
+objc2-video-toolbox = { workspace = true, features = [
+    "std",
+    "objc2-core-media",
+    "objc2-core-video",
+    "VTBase",
+    "VTCompressionProperties",
+    "VTCompressionSession",
+    "VTErrors",
+    "VTSession",
+    "VTVideoEncoderList",
+] }
+# SCK 완료 핸들러 블록과 출력 큐 — SCK 의 전이 의존(lock 의 버전)을 직접 쓴다.
+block2 = { version = "0.6.2", default-features = false, features = ["std"] }
+dispatch2 = { version = "0.3.1", default-features = false, features = ["std", "objc2"] }
+# SCK·VT 두 crate 의 전이 의존(같은 0.3.2 계열, lock 에 이미 있음)을 직접 둔다 — 인코더
+# 출력의 블록 버퍼·파라미터 셋·첨부와 합성 화소 버퍼(CVPixelBufferCreate·base address)는
+# 두 crate 가 켜는 기능 밖이라 기능만 더 켠다.
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CFArray",
+    "CFBase",
+    "CFDictionary",
+    "CFNumber",
+    "CFString",
+] }
+objc2-core-media = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CMBase",
+    "CMBlockBuffer",
+    "CMFormatDescription",
+    "CMSampleBuffer",
+    "CMTime",
+    "objc2-core-video",
+] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CVBase",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
+] }
+
+[[bin]]
+# Swift 실행 파일 이름(`BeamLinkHost`)과 같게 둔다 — GUI 가 이 이름의 별도 프로세스를
+# 띄운다.
+name = "BeamLinkHost"
+path = "src/bin/beamlink_host.rs"
+
+[lints]
+workspace = true

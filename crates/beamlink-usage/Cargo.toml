@@ -1,0 +1,18 @@
+# AI 사용량 수집의 순수 로직.
+# gpui 에 의존하지 않는다 — 팝오버·상태바·백그라운드 타이머는 앱(beamlink-app)이 붙인다.
+# 외부 호출은 /usr/bin/curl·security·sqlite3 를 고정 argv 로만 쓰고, 비밀값은 stdin 으로만 넘긴다.
+[package]
+name = "beamlink-usage"
+description = "BeamLink AI usage collectors, cache and status logic (no UI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# 제공자 응답·자격증명 파일·캐시를 새 JSON crate 없이 읽는다.
+beamlink-protocol = { path = "../beamlink-protocol" }
+
+[lints]
+workspace = true

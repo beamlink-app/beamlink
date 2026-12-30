@@ -1,0 +1,38 @@
+--- a/src/platform/mac/window.rs
++++ b/src/platform/mac/window.rs
+@@ -1720,6 +1720,3 @@
+ 
+-                let handled: BOOL = unsafe {
+-                    let input_context: id = msg_send![this, inputContext];
+-                    msg_send![input_context, handleEvent: native_event]
+-                };
++                let handled: BOOL = unsafe { interpret_key_event(this, native_event) };
+                 window_state.as_ref().lock().keystroke_for_do_command.take();
+@@ -1761,6 +1758,3 @@
+ 
+-            unsafe {
+-                let input_context: id = msg_send![this, inputContext];
+-                msg_send![input_context, handleEvent: native_event]
+-            }
++            unsafe { interpret_key_event(this, native_event) }
+         }
+@@ -1776,2 +1770,19 @@
+ 
++/* BeamLink 패치 0003 — 키 입력을 AppKit 표준 경로로 입력기에 넘긴다
++ * 변경 전 정책: 키다운을 `[inputContext handleEvent:]` 로 직접 넘기고 그 반환값을 처리 여부로 썼다.
++ * 변경 후 정책: `[view interpretKeyEvents:@[event]]`(NSResponder 표준 경로)로 넘기고 처리한 것으로 본다. 입력기가
++ *   쓰지 않은 키는 전처럼 `doCommandBySelector:` 로 돌아와 `do_command_handled` 를 통해 키 처리로 간다.
++ * 변경 이유: 로그인 뒤 한글 입력기가 처음 뜰 때(입력기가 첫 키에 비동기로 답하는 동안) 빠르게 치면 첫 자모가
++ *   조합 없이 확정됐다(`gksrmf` → `ㅎㅏㄴ글`). 같은 조건에서 표준 경로를 쓰는 TextEdit·Terminal.app 은 정상이었다
++ *   (2026-12-06 사용자 지시로 적용).
++ * 영향 범위: 입력기로 넘어가는 모든 키다운(조합 중 키, 출력 글자 없는 키, 바인딩 없는 글자 키). 키 바인딩·
++ *   키 동등물 처리 순서는 그대로. */
++unsafe fn interpret_key_event(this: &Object, native_event: id) -> BOOL {
++    unsafe {
++        let events: id = msg_send![class!(NSArray), arrayWithObject: native_event];
++        let _: () = msg_send![this, interpretKeyEvents: events];
++    }
++    YES
++}
++
+ extern "C" fn handle_view_event(this: &Object, _: Sel, native_event: id) {

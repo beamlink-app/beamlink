@@ -1,0 +1,21 @@
+diff --git a/src/taffy.rs b/src/taffy.rs
+index 29b4ce6..596847c 100644
+--- a/src/taffy.rs
++++ b/src/taffy.rs
+@@ -225,7 +225,15 @@ impl TaffyLayoutEngine {
+ 
+                     let a: Size<Pixels> =
+                         (node_context.measure)(known_dimensions, available_space, window, cx);
+-                    size(a.width.0 * scale_factor, a.height.0 * scale_factor).into()
++                    /* BeamLink 패치 0002 — 내용 측정 폭을 화면 화소 단위로 올림한다
++                     * 변경 전 정책: 글자 등 내용으로 정해지는 폭을 소수 그대로 레이아웃에 넣었다.
++                     * 변경 후 정책: 측정 폭(화면 화소)을 올림해 넣는다. 높이는 그대로(줄 높이가 레이아웃을 정한다).
++                     * 변경 이유: AppKit·SwiftUI 는 글자 폭을 화소 단위로 올림해 틀을 잡는다(골든 버튼 폭 = 올림한
++                     *   글자 폭 + 여백). 소수 폭이면 버튼 끝이 반 화소씩 어긋나 Swift 판과 화소 대조에서 버튼 면·
++                     *   그림자가 1px 넓었다(2026-12-06 로그 지우기·내보내기 한국어). 높이까지 올리면
++                     *   소수 줄 높이 아래가 모두 밀렸다(같은 날 VM 판정).
++                     * 영향 범위: 내용으로 폭이 정해지는 노드의 폭이 최대 1 화소 커진다. 고정 크기 노드는 그대로. */
++                    size((a.width.0 * scale_factor).ceil(), a.height.0 * scale_factor).into()
+                 },
+             )
+             .expect(EXPECT_MESSAGE);

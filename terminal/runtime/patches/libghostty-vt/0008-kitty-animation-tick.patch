@@ -1,0 +1,226 @@
+diff --git a/vendor/libghostty-vt/include/ghostty/vt/terminal.h b/vendor/libghostty-vt/include/ghostty/vt/terminal.h
+--- a/vendor/libghostty-vt/include/ghostty/vt/terminal.h
++++ b/vendor/libghostty-vt/include/ghostty/vt/terminal.h
+@@ -2055,6 +2055,24 @@
+  * Otherwise returns true and moves the retained line to the top of the screen.
+  */
+ GHOSTTY_API bool ghostty_terminal_clear_screen(GhosttyTerminal terminal);
++
++/**
++ * Advance the running Kitty image animations of the active screen to
++ * `now_ms`, a monotonic millisecond clock of the caller's choosing (use the
++ * same clock for every call). A frame change bumps the image generation, so
++ * the image data and placement APIs return the new current frame.
++ *
++ * @param terminal The terminal handle (may be NULL)
++ * @param now_ms The current time on the caller's monotonic clock
++ * @param out_delay_ms Receives the delay until the next frame change, or 0
++ *        when no running animation needs a future tick (may be NULL)
++ * @return false for a NULL handle or when Kitty graphics are compiled out
++ *
++ * @ingroup terminal
++ */
++GHOSTTY_API bool ghostty_terminal_kitty_animation_tick(GhosttyTerminal terminal,
++                                                       uint64_t now_ms,
++                                                       uint64_t *out_delay_ms);
+ 
+ /**
+  * Resize the terminal to the given dimensions.
+diff --git a/vendor/libghostty-vt/include/ghostty/vt/kitty_graphics.h b/vendor/libghostty-vt/include/ghostty/vt/kitty_graphics.h
+--- a/vendor/libghostty-vt/include/ghostty/vt/kitty_graphics.h
++++ b/vendor/libghostty-vt/include/ghostty/vt/kitty_graphics.h
+@@ -587,6 +587,53 @@
+     size_t* out_written);
+ 
+ /**
++ * Read-only animation state of an image.
++ *
++ * @ingroup kitty_graphics
++ */
++typedef struct {
++  /** Number of frames, including the root frame. */
++  uint32_t frame_count;
++  /** Playback state: 0 stopped, 1 loading, 2 running. */
++  uint32_t state;
++  /** Loop budget; 0 means infinite (the a=a v key minus one). */
++  uint32_t max_loops;
++  /** Zero-based index of the frame currently displayed. */
++  uint32_t current_index;
++  /** Gap of the root frame in milliseconds. */
++  uint32_t root_gap_ms;
++} GhosttyKittyAnimationInfo;
++
++/**
++ * Get the animation state of an image.
++ *
++ * @return GHOSTTY_SUCCESS, or GHOSTTY_NO_VALUE when the image has no
++ *         animation state
++ *
++ * @ingroup kitty_graphics
++ */
++GHOSTTY_API GhosttyResult ghostty_kitty_graphics_image_animation(
++    GhosttyKittyGraphicsImage image,
++    GhosttyKittyAnimationInfo* out);
++
++/**
++ * Borrow the pixel data and gap of a 1-based animation frame. Frame 1 is
++ * the image's own data in its own format; later frames are fully composed
++ * RGBA. The data stays valid until the image or the frame changes.
++ *
++ * @return GHOSTTY_SUCCESS, or GHOSTTY_NO_VALUE when the frame does not
++ *         exist or its data is not available
++ *
++ * @ingroup kitty_graphics
++ */
++GHOSTTY_API GhosttyResult ghostty_kitty_graphics_image_frame(
++    GhosttyKittyGraphicsImage image,
++    uint32_t number,
++    const uint8_t** out_ptr,
++    size_t* out_len,
++    uint32_t* out_gap_ms);
++
++/**
+  * Create a new placement iterator instance.
+  *
+  * All fields except the allocator are left undefined until populated
+diff --git a/vendor/libghostty-vt/src/lib_vt.zig b/vendor/libghostty-vt/src/lib_vt.zig
+--- a/vendor/libghostty-vt/src/lib_vt.zig
++++ b/vendor/libghostty-vt/src/lib_vt.zig
+@@ -318,6 +318,7 @@
+         @export(&c.terminal_free, .{ .name = "ghostty_terminal_free" });
+         @export(&c.terminal_reset, .{ .name = "ghostty_terminal_reset" });
+         @export(&c.terminal_clear_screen, .{ .name = "ghostty_terminal_clear_screen" });
++        @export(&c.terminal_kitty_animation_tick, .{ .name = "ghostty_terminal_kitty_animation_tick" });
+         @export(&c.terminal_resize, .{ .name = "ghostty_terminal_resize" });
+         @export(&c.terminal_set, .{ .name = "ghostty_terminal_set" });
+         @export(&c.terminal_vt_write, .{ .name = "ghostty_terminal_vt_write" });
+@@ -390,6 +391,8 @@
+             @export(&c.kitty_graphics_image, .{ .name = "ghostty_kitty_graphics_image" });
+             @export(&c.kitty_graphics_image_get, .{ .name = "ghostty_kitty_graphics_image_get" });
+             @export(&c.kitty_graphics_image_get_multi, .{ .name = "ghostty_kitty_graphics_image_get_multi" });
++            @export(&c.kitty_graphics_image_animation, .{ .name = "ghostty_kitty_graphics_image_animation" });
++            @export(&c.kitty_graphics_image_frame, .{ .name = "ghostty_kitty_graphics_image_frame" });
+             @export(&c.kitty_graphics_placement_iterator_new, .{ .name = "ghostty_kitty_graphics_placement_iterator_new" });
+             @export(&c.kitty_graphics_placement_iterator_free, .{ .name = "ghostty_kitty_graphics_placement_iterator_free" });
+             @export(&c.kitty_graphics_placement_iterator_set, .{ .name = "ghostty_kitty_graphics_placement_iterator_set" });
+diff --git a/vendor/libghostty-vt/src/terminal/c/kitty_graphics.zig b/vendor/libghostty-vt/src/terminal/c/kitty_graphics.zig
+--- a/vendor/libghostty-vt/src/terminal/c/kitty_graphics.zig
++++ b/vendor/libghostty-vt/src/terminal/c/kitty_graphics.zig
+@@ -293,7 +293,67 @@
+         },
+         .generation => out.* = image.generation,
+     }
++
++    return .success;
++}
++
++/// C: GhosttyKittyAnimationInfo
++pub const AnimationInfo = extern struct {
++    frame_count: u32 = 0,
++    state: u32 = 0,
++    max_loops: u32 = 0,
++    current_index: u32 = 0,
++    root_gap_ms: u32 = 0,
++};
++
++/// Read-only animation state of an image: the frame count (including the
++/// root frame), the playback state (0 stopped, 1 loading, 2 running), the
++/// loop budget (0 = infinite), the zero-based current frame and the root
++/// frame gap. Returns no_value for an image without animation state.
++pub fn image_animation(
++    image_: ImageHandle,
++    out: ?*AnimationInfo,
++) callconv(lib.calling_conv) Result {
++    if (comptime !build_options.kitty_graphics) return .no_value;
++    const image = image_ orelse return .invalid_value;
++    const info = out orelse return .invalid_value;
++    const anim = image.animation orelse return .no_value;
++    info.* = .{
++        .frame_count = anim.frameCount(),
++        .state = switch (anim.state) {
++            .stopped => 0,
++            .loading => 1,
++            .running => 2,
++        },
++        .max_loops = anim.max_loops,
++        .current_index = anim.current_index,
++        .root_gap_ms = anim.root_gap_ms,
++    };
++    return .success;
++}
+ 
++/// Borrowed pixel data and gap of the 1-based animation frame `number`.
++/// Frame 1 is the image's own data in its own format; later frames are
++/// fully composed RGBA. Returns no_value when the frame does not exist or
++/// its data is not available. The data stays valid until the image or the
++/// frame changes.
++pub fn image_frame(
++    image_: ImageHandle,
++    number: u32,
++    out_ptr: ?*?[*]const u8,
++    out_len: ?*usize,
++    out_gap_ms: ?*u32,
++) callconv(lib.calling_conv) Result {
++    if (comptime !build_options.kitty_graphics) return .no_value;
++    const image = image_ orelse return .invalid_value;
++    const data = image.frameData(number) orelse return .no_value;
++    const gap: u32 = if (number == 1)
++        if (image.animation) |anim| anim.root_gap_ms else 0
++    else
++        image.animation.?.frames.items[number - 2].gap_ms;
++    if (out_ptr) |p| p.* = data.ptr;
++    if (out_len) |l| l.* = data.len;
++    if (out_gap_ms) |g| g.* = gap;
+     return .success;
+ }
+ 
+diff --git a/vendor/libghostty-vt/src/terminal/c/main.zig b/vendor/libghostty-vt/src/terminal/c/main.zig
+--- a/vendor/libghostty-vt/src/terminal/c/main.zig
++++ b/vendor/libghostty-vt/src/terminal/c/main.zig
+@@ -16,6 +16,8 @@
+ pub const kitty_graphics_image = kitty_graphics.image_get_handle;
+ pub const kitty_graphics_image_get = kitty_graphics.image_get;
+ pub const kitty_graphics_image_get_multi = kitty_graphics.image_get_multi;
++pub const kitty_graphics_image_animation = kitty_graphics.image_animation;
++pub const kitty_graphics_image_frame = kitty_graphics.image_frame;
+ pub const kitty_graphics_placement_iterator_new = kitty_graphics.placement_iterator_new;
+ pub const kitty_graphics_placement_iterator_free = kitty_graphics.placement_iterator_free;
+ pub const kitty_graphics_placement_iterator_set = kitty_graphics.placement_iterator_set;
+@@ -184,6 +186,7 @@
+ pub const terminal_free = terminal.free;
+ pub const terminal_reset = terminal.reset;
+ pub const terminal_clear_screen = terminal.clearScreen;
++pub const terminal_kitty_animation_tick = terminal.kittyAnimationTick;
+ pub const terminal_resize = terminal.resize;
+ pub const terminal_set = terminal.set;
+ pub const terminal_vt_write = terminal.vt_write;
+diff --git a/vendor/libghostty-vt/src/terminal/c/terminal.zig b/vendor/libghostty-vt/src/terminal/c/terminal.zig
+--- a/vendor/libghostty-vt/src/terminal/c/terminal.zig
++++ b/vendor/libghostty-vt/src/terminal/c/terminal.zig
+@@ -1565,5 +1565,24 @@
+     return true;
+ }
+ 
++/// Advance the running Kitty image animations of the active screen to
++/// `now_ms` (a monotonic clock of the caller's choosing, the same for every
++/// call). A frame change bumps the image generation, so the image data and
++/// placement APIs return the new current frame. Writes the delay in
++/// milliseconds until the next frame change to `out_delay_ms`, or 0 when no
++/// running animation needs a future tick. Returns false for a NULL handle or
++/// when Kitty graphics are compiled out.
++pub fn kittyAnimationTick(
++    terminal_: Terminal,
++    now_ms: u64,
++    out_delay_ms: ?*u64,
++) callconv(lib.calling_conv) bool {
++    const t: *ZigTerminal = (terminal_ orelse return false).terminal;
++    if (comptime !build_options.kitty_graphics) return false;
++    const delay = t.screens.active.kitty_images.animationTick(t.io(), now_ms);
++    if (out_delay_ms) |out| out.* = delay orelse 0;
++    return true;
++}
++
+ /// C: GhosttyKittyGraphics
+ pub const KittyGraphics = kitty_gfx_c.KittyGraphics;
+-- 
+BeamLink libghostty-vt patch 0008

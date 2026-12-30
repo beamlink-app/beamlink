@@ -1,0 +1,19 @@
+[package]
+name = "beamlink-quic"
+description = "BeamLink Host QUIC server over the pinned libmsquic 2.6.4 dylib (dlopen FFI), behaviour-compatible with the Swift MsQuicServer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+beamlink-protocol = { path = "../beamlink-protocol" }
+libc.workspace = true
+# 클라이언트가 서버 인증서 DER 의 SHA-256 을 고정 지문과 비교한다(워크스페이스에 이미 있는 버전).
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

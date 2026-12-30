@@ -1,0 +1,34 @@
+[package]
+name = "blt-runtime"
+version = "0.0.0"
+edition = "2021"
+description = "BeamLink terminal runtime daemon (BLT1 over stdio or a unix socket)"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "blt_runtime"
+path = "src/lib.rs"
+
+[[bin]]
+name = "beamlink-terminal-runtime"
+path = "src/main.rs"
+
+[dependencies]
+blt-pane = { path = "../blt-pane" }
+blt-frame = { path = "../blt-frame" }
+blt-pty = { path = "../blt-pty" }
+blt-detect = { path = "../blt-detect" }
+blt-ipc = { path = "../blt-ipc" }
+ghostty-vt = { path = "../ghostty-vt" }
+# Requirement strings from herdr v0.9.5 Cargo.toml; versions pinned to its Cargo.lock.
+base64 = "0.22.1"
+bytes = "1"
+crossterm = "0.29"
+libc = "0.2"
+ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1.44"
+# 폰 링크 kitty 그림 압축(o=z). Cargo.lock 에 이미 있는 1.1.9(png 경유) 그대로.
+flate2 = "=1.1.9"

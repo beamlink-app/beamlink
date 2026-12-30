@@ -1,0 +1,36 @@
+[package]
+name = "beamlink-virtual-display"
+description = "BeamLink virtual display helper (CGVirtualDisplay private API): argument/state-file/stdout contract shared with the Host manager, and the VirtualDisplayHelper executable that links only Foundation and CoreGraphics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# 헬퍼는 AppKit·ScreenCaptureKit 을 링크하지 않는 별도 Rust 바이너리.
+# 의존은 lock 에 이미 있는 것만 — objc2-app-kit·objc2-screen-capture-kit 금지.
+[dependencies]
+libc.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = [
+    "std",
+    "NSArray",
+    "NSObject",
+    "NSString",
+    "NSValue",
+] }
+# CGSize 와 그 Objective-C 인코딩(`sizeInMillimeters` 의 NSValue)만 쓴다.
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2",
+    "CFCGTypes",
+] }
+
+[[bin]]
+# Swift 실행 파일 이름(`VirtualDisplayHelper`)과 같게 둔다 — Host 매니저가 이 이름으로 찾고
+# assemble-app.sh 가 `Contents/MacOS/VirtualDisplayHelper` 에 넣는다.
+name = "VirtualDisplayHelper"
+path = "src/bin/helper/main.rs"
+
+[lints]
+workspace = true

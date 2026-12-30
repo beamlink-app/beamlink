@@ -1,0 +1,59 @@
+# macOS Host repo
+
+## Build artifacts
+.build/
+.swiftpm/
+
+## QUIC native dependency
+third_party/
+
+## Evidence and logs
+.sisyphus/
+
+## IDE
+*.xcodeproj
+*.xcworkspace
+
+## Swift
+Packages/
+._*
+
+
+## Temporary
+*.log
+*.tmp
+
+## Private key / certificate (do not commit)
+*.p12
+*.cer
+*.pem
+*.key
+
+## App bundle build output
+BeamLinkApp.app/
+
+## Local agent artifacts
+.codex/
+.omo/
+.debug-journal.md
+
+## Assembled app bundle output
+build/
+
+## Terminal runtime cargo output
+terminal/runtime/target/
+
+## Rust port workspace cargo output
+/target/
+
+## Cloudflare (wrangler) local cache
+.wrangler/
+
+## Editor bundle tooling (only the built asset is committed)
+tools/editor-bundle/node_modules/
+
+## Python bytecode (parity tools)
+__pycache__/
+
+# macOS
+.DS_Store
