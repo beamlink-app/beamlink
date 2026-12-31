@@ -27,7 +27,7 @@ use super::machine_hub::{Machines, RemoteSidebar, link_error_text};
 use super::model::projects::Project;
 use super::model::sessions::{Session, SessionTable};
 use super::model::sidebar::{Bucket, Row, Section, folder_key, project_key, worktree_key};
-use super::model::worktrees::{Folder, FolderIndex, branches, project_folders};
+use super::model::worktrees::{Folder, FolderIndex, branches, project_folders, shows_folder_rows};
 use super::project_sidebar::{CHEVRON_ICON_GAP, DragGhost, DraggedProject, accepts_drop, text_tip};
 use super::style::colors::UiColors;
 use super::style::metrics::{Sizes, base};
@@ -1240,7 +1240,7 @@ impl WorkspaceView {
         block.into_any_element()
     }
 
-    /// 펼친 원격 프로젝트 아래: 폴더가 둘 이상이면 워크트리 행과 그 세션, 아니면 그 프로젝트의 세션.
+    /// 펼친 원격 프로젝트 아래: git 저장소거나 폴더가 둘 이상이면 워크트리 행과 그 세션, 아니면 그 프로젝트의 세션.
     #[allow(
         clippy::too_many_arguments,
         reason = "render helper takes the shared style values"
@@ -1258,7 +1258,7 @@ impl WorkspaceView {
         let trees = ctx.trees(project);
         let folders = project_folders(project, trees);
         let sessions_of = |folder: &str| ctx.by_folder.get(folder).cloned().unwrap_or_default();
-        if folders.len() < 2 || home {
+        if !shows_folder_rows(project, trees, home) {
             let mut sessions: Vec<Session> = Vec::new();
             for folder in &folders {
                 sessions.extend(sessions_of(folder));

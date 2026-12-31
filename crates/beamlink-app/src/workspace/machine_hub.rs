@@ -248,7 +248,10 @@ impl RemoteSidebar {
                         Some(folder)
                     })
                     .collect();
-                worktrees.insert(project.to_string(), folders);
+                worktrees.insert(
+                    project.to_string(),
+                    super::model::worktrees::without_plain_folder(folders),
+                );
             }
         }
         Some(Self {

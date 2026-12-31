@@ -32,7 +32,7 @@ use super::model::sidebar::{
 use super::model::state::Tab;
 use super::model::worktrees::{
     Folder, FolderIndex, FolderKind, branches, preferred_folder, project_folders, scan_folders,
-    shown_folder,
+    shown_folder, shows_folder_rows,
 };
 use super::settings::SIDEBAR_WIDTH_KEY;
 use super::style::colors::UiColors;
@@ -1387,7 +1387,7 @@ impl WorkspaceView {
         .into_any_element()
     }
 
-    /// 펼친 프로젝트 아래: 폴더가 둘 이상이면 워크트리 블록, 아니면 그 프로젝트의 탭.
+    /// 펼친 프로젝트 아래: git 저장소거나 폴더가 둘 이상이면 워크트리 블록, 아니면 그 프로젝트의 탭.
     #[allow(
         clippy::too_many_arguments,
         reason = "render helper takes the shared style values"
@@ -1404,7 +1404,7 @@ impl WorkspaceView {
     ) -> AnyElement {
         let trees = self.worktrees_of(project);
         let folders = project_folders(project, trees);
-        if folders.len() < 2 || home {
+        if !shows_folder_rows(project, trees, home) {
             let tabs = self.tabs_where(|scope| {
                 index
                     .owner(scope)

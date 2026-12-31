@@ -132,6 +132,30 @@ pub fn project_folders(project: &str, worktrees: &[Folder]) -> Vec<String> {
         .collect()
 }
 
+/*
+ * 펼친 프로젝트 아래에 폴더 행을 둘지 (2026-12-31)
+ *
+ * 변경 전 정책 - 폴더가 둘 이상일 때만 행을 뒀다. 워크트리가 1개인 저장소는 탭만 나와 브랜치가 보이지 않았다.
+ * 변경 후 정책 - 프로젝트 폴더가 git 저장소면 워크트리가 1개여도 기본 행(primary, 브랜치)을 둔다. 저장소가 아닌
+ *   폴더와 저장소의 하위 폴더를 추가한 프로젝트는 폴더가 둘 이상일 때만, 홈은 언제나 두지 않는다(그대로).
+ * 변경 이유 - 어느 브랜치인지 바로 보이고, 프로젝트마다 모양이 달라지지 않게.
+ * 영향 범위 - 이 Mac 과 원격 머신의 펼친 사이드바. 탭·세션을 묶는 규칙은 그대로.
+ */
+pub fn shows_folder_rows(project: &str, worktrees: &[Folder], home: bool) -> bool {
+    !home
+        && (worktrees.iter().any(|f| f.path == project)
+            || project_folders(project, worktrees).len() > 1)
+}
+
+/// 다른 Mac 이 보낸 폴더들에서 저장소가 아닌 프로젝트의 기본 행을 뺀다. 보내는 쪽(`meta::build`)은 저장소가
+/// 아니어도 기본 행을 만들어 보낸다. 브랜치가 없고, 혼자이거나 안에 독립 저장소가 있으면 저장소가 아니다
+/// (브랜치 없이 커밋을 꺼내 둔 저장소도 워크트리·서브모듈이 있으면 남는다).
+pub fn without_plain_folder(mut folders: Vec<Folder>) -> Vec<Folder> {
+    let plain = folders.len() == 1 || folders.iter().any(|f| f.kind == FolderKind::NestedRepo);
+    folders.retain(|f| !(plain && f.is_main && f.branch.is_none()));
+    folders
+}
+
 /// 탭을 펼쳐 보일 폴더: 지금 보는 폴더, 아니면 마지막에 본 폴더(아직 있고 "폴더 없음"이 아닐
 /// 때), 아니면 프로젝트 폴더.
 pub fn shown_folder(
@@ -320,6 +344,57 @@ mod tests {
         );
         assert_eq!(index.owner("/w/other"), Some(("/w", "/w")));
         assert_eq!(index.owner("/elsewhere"), None);
+    }
+
+    #[test]
+    fn a_repository_shows_its_primary_row_even_with_one_worktree() {
+        // 워크트리가 1개인 저장소.
+        assert!(shows_folder_rows("/r", &[wt("/r", true, false)], false));
+        // 다른 저장소의 보조 워크트리를 프로젝트로 추가한 경우.
+        let linked = [wt("/main", true, false), wt("/r", false, false)];
+        assert!(shows_folder_rows("/r", &linked, false));
+        // 저장소가 아닌 폴더: 안에 독립 저장소가 있을 때만.
+        assert!(!shows_folder_rows("/r", &[], false));
+        assert!(shows_folder_rows(
+            "/r",
+            &[wt("/r/one", false, false)],
+            false
+        ));
+        // 저장소의 하위 폴더는 그 저장소의 기본 행이 없다.
+        assert!(!shows_folder_rows(
+            "/r/sub",
+            &[wt("/r", true, false)],
+            false
+        ));
+        // 홈은 저장소여도 행을 두지 않는다.
+        assert!(!shows_folder_rows("/r", &[wt("/r", true, false)], true));
+    }
+
+    #[test]
+    fn a_plain_folder_from_another_mac_has_no_primary_row() {
+        let no_branch = |path: &str| Folder {
+            is_main: true,
+            ..Folder::new(path)
+        };
+        let nested = Folder {
+            kind: FolderKind::NestedRepo,
+            ..wt("/r/one", false, false)
+        };
+        let rows = |folders: Vec<Folder>| -> Vec<String> {
+            without_plain_folder(folders)
+                .into_iter()
+                .map(|f| f.path)
+                .collect()
+        };
+        // 저장소가 아닌 폴더, 안에 독립 저장소가 있는 폴더.
+        assert!(rows(vec![no_branch("/r")]).is_empty());
+        assert_eq!(rows(vec![no_branch("/r"), nested]), ["/r/one"]);
+        // 워크트리가 1개인 저장소, 브랜치 없이 커밋을 꺼내 둔 저장소.
+        assert_eq!(rows(vec![wt("/r", true, false)]), ["/r"]);
+        assert_eq!(
+            rows(vec![no_branch("/r"), wt("/r.worktrees/a", false, false)]),
+            ["/r", "/r.worktrees/a"]
+        );
     }
 
     #[test]
