@@ -457,6 +457,9 @@ function grouping() {
     return {
       name: project.name || project.path.split('/').pop(),
       path: project.path,
+      // 브랜치가 없고, 혼자이거나 안에 독립 저장소가 있으면 저장소가 아닌 폴더다(Mac 은 그래도 기본 폴더를 보낸다).
+      plain: !trees.some((tree) => tree.isMain && tree.branch && tree.branch !== 'null')
+        && (trees.length === 1 || trees.some((tree) => tree.kind === 'repo')),
       folders: trees.map((tree) => ({
         path: tree.path,
         name: tree.isMain ? '' : (tree.name || tree.path.split('/').pop()),
@@ -500,6 +503,18 @@ function placeOf(session) {
     }
   }
   return null;
+}
+
+/*
+ * 폴더 행을 둘지
+ *
+ * 변경 전 정책 - 목록은 기본 폴더 행을 두지 않았고, 새 세션 메뉴는 폴더가 둘 이상일 때만 폴더 이름을 붙였다.
+ * 변경 후 정책 - git 저장소는 폴더가 하나여도 기본 행(브랜치)을 둔다. 저장소가 아닌 폴더는 기본 행이 없다.
+ * 변경 이유 - Mac 사이드바·폰 앱과 같은 모양으로, 프로젝트마다 달라지지 않게.
+ * 영향 범위 - 왼쪽 목록과 새 세션 메뉴. 세션을 묶는 규칙은 그대로다.
+ */
+function hasRow(project, folder) {
+  return !(folder.isMain && project.plain);
 }
 
 function folderLabel(folder) {
@@ -1139,7 +1154,7 @@ function newSessionMenu(anchor) {
   const items = [];
   for (const project of projects) {
     for (const folder of project.folders) {
-      const where = project.folders.length > 1 ? `${project.name} · ${folderLabel(folder)}` : project.name;
+      const where = hasRow(project, folder) ? `${project.name} · ${folderLabel(folder)}` : project.name;
       items.push({ label: where, action: () => createSession(folder.path) });
     }
   }
@@ -1736,17 +1751,18 @@ function renderNav() {
       },
       icon('chevron', 'chevron'),
       h('span', { class: 'project-name', text: project.name }),
-      main?.branch ? h('span', { class: 'tag mono', text: main.branch }) : null),
+      // 펼치면 바로 아래 기본 행이 브랜치를 보인다.
+      isCollapsed && main?.branch ? h('span', { class: 'tag mono', text: main.branch }) : null),
       isCollapsed ? countsNode(tally) : null,
       add);
     const folders = h('div', { class: 'folders' });
-    const showFolderHeads = project.folders.length > 1;
     for (const folder of project.folders) {
-      if (showFolderHeads && !folder.isMain) {
+      if (hasRow(project, folder)) {
+        const name = folder.isMain ? t('mainCheckout') : folder.name;
         folders.append(h('div', { class: 'folder-head' },
-          h('span', { class: 'name', text: folder.name }),
-          folder.branch && folder.branch !== folder.name ? h('span', { class: 'tag mono', text: folder.branch }) : null,
-          iconButton('plus', t('newSessionIn', folder.name), () => createSession(folder.path), 'add')));
+          h('span', { class: 'name', text: name }),
+          folder.branch && folder.branch !== name ? h('span', { class: 'tag mono', text: folder.branch }) : null,
+          iconButton('plus', t('newSessionIn', folderLabel(folder)), () => createSession(folder.path), 'add')));
       }
       folders.append(...folder.sessions.map((s) => sessionRow(s, false)));
     }
