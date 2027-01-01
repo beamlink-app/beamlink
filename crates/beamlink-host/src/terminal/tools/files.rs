@@ -4,7 +4,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::Write as _;
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::time::UNIX_EPOCH;
 
 use beamlink_protocol::Json;
@@ -29,6 +29,20 @@ pub(super) struct Upload {
     expected_bytes: i64,
     received_bytes: i64,
     handle: File,
+    /// 이 업로드를 위해 만든 보관 폴더([`upload_folder`]).
+    folder: Option<String>,
+}
+
+impl Upload {
+    /// 받던 것을 버린다.
+    fn discard(self) {
+        drop(self.handle);
+        let _ = foundation::remove_item(&self.temporary);
+        if let Some(folder) = self.folder {
+            // 비어 있을 때만 지워진다.
+            let _ = std::fs::remove_dir(folder);
+        }
+    }
 }
 
 fn other(message: impl Into<String>) -> HostToolError {
@@ -280,6 +294,34 @@ pub(super) fn operate(
 // MARK: - chunked uploads
 
 /*
+ * 터미널에 바로 넣을 파일의 보관 폴더
+ *
+ * 변경 전 정책 - 업로드는 `directory` 가 꼭 있어야 했고, 그 폴더는 터미널의 작업 폴더 안이어야 했다.
+ * 변경 후 정책 - `directory` 가 없으면 `~/.beamlink/uploads/<id 앞 8자>/` 를 만들어(소유자만 읽기) 거기에 둔다. 파일마다
+ *   폴더가 따로라 같은 이름도 겹치지 않는다. 받다가 그만두면 폴더도 지운다. 다 받은 파일은 지우지 않는다.
+ * 변경 이유 - 폰에서 고른 파일의 경로를 터미널 입력창에 넣을 때, 그 파일이 프로젝트의 Git 변경에 섞이지 않아야 한다.
+ * 영향 범위 - `directory` 없는 `terminal.file.upload.begin` 만(전에는 INVALID_REQUEST). 폴더를 준 업로드는 그대로다.
+ */
+fn upload_folder(tools: &HostTools, id: &str) -> Result<String, HostToolError> {
+    let name: String = id
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(8)
+        .collect();
+    if name.is_empty() {
+        return Err(tool_error("INVALID_REQUEST", "uploadID is invalid"));
+    }
+    let failed = |error: String| tool_error("WRITE_FAILED", error);
+    let uploads =
+        foundation::appending_path_component(&tools.config.process_home, ".beamlink/uploads");
+    let folder = foundation::appending_path_component(&uploads, &name);
+    foundation::create_directory_with_intermediates(&folder).map_err(failed)?;
+    std::fs::set_permissions(&uploads, std::fs::Permissions::from_mode(0o700))
+        .map_err(|error| failed(error.to_string()))?;
+    Ok(foundation::resolving_symlinks_in_path(&folder))
+}
+
+/*
  * 변경 전 정책 - Swift 는 `uploadID` 를 검사 없이 임시 파일 이름
  *   `<directory>/.beamlink-upload-<id>.part` 에 넣었다. id 에 `/` 가 있으면(예: `/../../x`) 그 경로가
  *   정규화 없이 열려 터미널 루트 밖에 파일을 만들고 쓸 수 있었다.
@@ -299,7 +341,10 @@ pub(super) fn begin_upload(
     if id.contains('/') {
         return Err(tool_error("INVALID_REQUEST", "uploadID is invalid"));
     }
-    let directory = existing_path(required_string(fields, "directory")?, root)?;
+    let asked = match fields.iter().any(|(key, _)| key == "directory") {
+        true => Some(existing_path(required_string(fields, "directory")?, root)?),
+        false => None,
+    };
     let name = safe_name(required_string(fields, "name")?)?;
     let total = required_int(fields, "totalBytes")?;
     if !(0..=MAX_UPLOAD_BYTES).contains(&total) {
@@ -311,6 +356,12 @@ pub(super) fn begin_upload(
             ),
         ));
     }
+    let folder = match asked {
+        Some(_) => None,
+        None => Some(upload_folder(tools, id)?),
+    };
+    let root = folder.as_deref().unwrap_or(root);
+    let directory = asked.unwrap_or_else(|| root.to_string());
     if !is_directory(&directory) {
         return Err(tool_error(
             "NOT_DIRECTORY",
@@ -344,6 +395,7 @@ pub(super) fn begin_upload(
             expected_bytes: total,
             received_bytes: 0,
             handle,
+            folder,
         },
     );
     Ok(object(vec![("uploadID", string(id))]))
@@ -364,8 +416,7 @@ pub(super) fn append_upload(
     };
     if upload.received_bytes + data.len() as i64 > upload.expected_bytes {
         if let Some(upload) = uploads.remove(id) {
-            drop(upload.handle);
-            let _ = foundation::remove_item(&upload.temporary);
+            upload.discard();
         }
         return Err(tool_error(
             "UPLOAD_OVERFLOW",
@@ -392,14 +443,14 @@ pub(super) fn finish_upload(
     let Some(upload) = lock(&tools.uploads).remove(id) else {
         return Err(tool_error("UPLOAD_NOT_FOUND", "upload does not exist"));
     };
-    drop(upload.handle);
     if upload.received_bytes != upload.expected_bytes {
-        let _ = foundation::remove_item(&upload.temporary);
+        upload.discard();
         return Err(tool_error(
             "UPLOAD_INCOMPLETE",
             "upload ended before all bytes arrived",
         ));
     }
+    drop(upload.handle);
     foundation::move_item(&upload.temporary, &upload.destination).map_err(other)?;
     Ok(object(vec![
         ("path", string(upload.destination)),
@@ -414,8 +465,7 @@ pub(super) fn abort_upload(
     let id = required_string(fields, "uploadID")?;
     let upload = lock(&tools.uploads).remove(id);
     if let Some(upload) = upload {
-        drop(upload.handle);
-        let _ = foundation::remove_item(&upload.temporary);
+        upload.discard();
     }
     Ok(object(vec![
         ("uploadID", string(id)),

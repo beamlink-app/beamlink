@@ -251,6 +251,53 @@ fn delete_trashes_resolved_paths_through_the_volume_seam() {
 }
 
 #[test]
+fn an_upload_without_a_folder_is_kept_outside_the_project() {
+    let base = TempBase::new("upload-kept");
+    let (rig, root) = rig(&base);
+    std::fs::create_dir_all(base.join("home")).unwrap();
+    let begin = |id: &str, name: &str| {
+        rig.call(
+            "terminal.file.upload.begin",
+            &root,
+            vec![
+                ("uploadID", s(id)),
+                ("name", s(name)),
+                ("totalBytes", int(3)),
+            ],
+        )
+    };
+    let on = |command: &str, id: &str| {
+        let fields = vec![("uploadID", s(id)), ("contentB64", b64("abc"))];
+        rig.call(command, &root, fields).unwrap()
+    };
+    // 같은 이름이라도 저마다의 폴더에 둔다.
+    let uploads = base.join("home/.beamlink/uploads");
+    for (id, folder) in [
+        ("3F2A9C1E-77AA-4B", "3F2A9C1E"),
+        ("5B1D0000-77AA-4B", "5B1D0000"),
+    ] {
+        begin(id, "사진 1.jpg").unwrap();
+        on("terminal.file.upload.chunk", id);
+        let done = on("terminal.file.upload.finish", id);
+        let kept = uploads.join(folder).join("사진 1.jpg");
+        assert_eq!(done.get("path"), Some(&s(kept.to_str().unwrap())));
+        assert_eq!(std::fs::read(kept).unwrap(), b"abc");
+    }
+    // 그만두면 폴더도 남지 않고, 프로젝트 폴더에는 아무것도 생기지 않는다.
+    begin("77770000-1", "b.bin").unwrap();
+    on("terminal.file.upload.abort", "77770000-1");
+    assert_eq!(std::fs::read_dir(&uploads).unwrap().count(), 2);
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+    for (id, name) in [("..", "a"), ("77770000-2", "../a")] {
+        assert!(begin(id, name).is_err());
+    }
+    assert_eq!(std::fs::read_dir(&uploads).unwrap().count(), 2);
+    use std::os::unix::fs::PermissionsExt as _;
+    let mode = std::fs::metadata(&uploads).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
 fn upload_round_trip_writes_through_a_hidden_part_file() {
     let base = TempBase::new("upload");
     let (rig, root) = rig(&base);

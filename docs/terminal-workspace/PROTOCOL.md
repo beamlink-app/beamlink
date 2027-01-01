@@ -65,7 +65,7 @@ Response: `{"id", "type":"response", "ok":true, "data":{...}}` or
 | `terminal.file.read` | `terminalId`, `path` | root-bound UTF-8 viewer read (max 128 KiB; binary/oversize refused) |
 | `terminal.file.write` / `.create` | `terminalId`, `path`, `contentB64` | root-bound UTF-8 save / create-only empty file (max 128 KiB) |
 | `terminal.file.operation` | `terminalId`, `operation`, paths/destination/name | root-bound rename/delete/copy/move/mkdir; every existing path is realpath-checked against cwd to block `..` and symlink escapes |
-| `terminal.file.upload.begin/chunk/finish/abort` | `terminalId`, upload fields | root-bound chunked upload (96 KiB chunks, 64 MiB file cap, temp file → atomic final move) |
+| `terminal.file.upload.begin/chunk/finish/abort` | `terminalId`, upload fields | root-bound chunked upload (96 KiB chunks, 64 MiB file cap, temp file → atomic final move). Without `directory` the file is kept in its own folder under `~/.beamlink/uploads`, outside the project; `finish` returns its `path` (an older Host answers `INVALID_REQUEST`) |
 | `terminal.git.status` | `terminalId` | read-only allowlisted `/usr/bin/git -C <cwd> status --porcelain=v2 --branch` (5 s / 192 KiB cap) |
 | `terminal.git.worktrees` | `terminalId` | read-only allowlisted `git -C <cwd> worktree list --porcelain` (same caps) |
 | `terminal.list` | — | registered terminals + state |
