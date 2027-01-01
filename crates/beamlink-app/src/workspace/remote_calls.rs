@@ -154,9 +154,8 @@ fn subagents_call(cx: &mut App, call_id: String) {
     let (agents, feed) = (hub.agent_terminals(), hub.feed().clone());
     let home = hub.home().to_string();
     let work = cx.background_executor().spawn(async move {
-        super::subagents::answer_phone(&home, &agents, &hidden, &|ids| {
-            super::subagents::read_screens(&feed, ids)
-        })
+        let live = super::subagents::look(&home, &agents, &feed);
+        super::subagents::answer_phone(&home, &agents, &hidden, live)
     });
     cx.spawn(async move |cx: &mut AsyncApp| {
         let answer = work.await;

@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use beamlink_protocol::Json;
 use gpui::Context;
 
+use super::model::agent_processes::{self, ClaudeSession};
 use super::model::agents::AgentRow;
 use super::model::subagents::{self, DONE_LINGER_SECS, Subagent};
 use super::sessions::SessionFeed;
@@ -42,39 +43,49 @@ fn is_claude(row: &AgentRow) -> bool {
     row.agent.eq_ignore_ascii_case("claude")
 }
 
-/// Claude Code 행(id, 작업 폴더). 같은 폴더에 Claude 터미널이 둘 이상이면 어느 쪽 세션인지 알 수 없어 뺀다.
+/// Claude Code 행(id, 작업 폴더).
 fn claude_rows(view: &WorkspaceView) -> Vec<(String, String)> {
-    alone_in_folder(
-        view.agents_now
-            .iter()
-            .filter(|r| is_claude(r))
-            .filter_map(|r| Some((r.id.clone(), view.sessions.get(&r.id)?.cwd.clone()?)))
-            .collect(),
-    )
-}
-
-/// (터미널, 작업 폴더) 가운데 그 폴더에 혼자인 것만.
-fn alone_in_folder(rows: Vec<(String, String)>) -> Vec<(String, String)> {
-    rows.iter()
-        .filter(|(_, cwd)| rows.iter().filter(|(_, c)| c == cwd).count() == 1)
-        .cloned()
+    view.agents_now
+        .iter()
+        .filter(|r| is_claude(r))
+        .map(|r| {
+            let cwd = view.sessions.get(&r.id).and_then(|s| s.cwd.clone());
+            (r.id.clone(), cwd.unwrap_or_default())
+        })
         .collect()
 }
 
-/// XITA 하위 작업 전부와 `claude` 터미널들의 서브에이전트, 그리고 그 터미널마다의 Claude Code 세션.
+/// XITA 하위 작업 전부와 `claude` 터미널들(id, 작업 폴더)의 서브에이전트, 그리고 그 터미널마다의 Claude Code 세션.
+/// 세션은 `live`(실행 중인 프로세스)로 알고, 거기 없으면 그 폴더에 혼자인 터미널만 폴더의 최근 세션으로 본다.
 fn scan_all(
     home: &str,
-    claude: Vec<(String, String)>,
+    claude: &[(String, String)],
+    live: &HashMap<String, ClaudeSession>,
     now: u64,
 ) -> (Vec<Subagent>, HashMap<String, String>) {
     let mut scanned = subagents::scan(&subagents::sessions_dir(home), now);
-    let mut sessions = HashMap::new();
+    let mut sessions: HashMap<String, String> = HashMap::new();
     for (row, cwd) in claude {
-        let project = subagents::claude_project_dir(home, &cwd);
-        if let Some(session) = subagents::latest_claude_session(&project) {
+        let (project, session) = match live.get(row) {
+            Some(live) => (
+                subagents::claude_project_dir(home, &live.cwd),
+                Some(live.session.clone()),
+            ),
+            None => {
+                let alone = claude.iter().filter(|(_, c)| c == cwd).count() == 1;
+                let project = subagents::claude_project_dir(home, cwd);
+                let latest = (alone && !cwd.is_empty())
+                    .then(|| subagents::latest_claude_session(&project))
+                    .flatten();
+                (project, latest)
+            }
+        };
+        let Some(session) = session else { continue };
+        // 두 터미널이 한 세션을 열었으면 한 번만 읽는다.
+        if !sessions.values().any(|known| *known == session) {
             scanned.extend(subagents::scan_claude(&project, &session, now));
-            sessions.insert(row, session);
         }
+        sessions.insert(row.clone(), session);
     }
     (scanned, sessions)
 }
@@ -136,38 +147,66 @@ pub(super) struct AgentTerminal {
 /// 터미널마다 마지막으로 알아낸 XITA 세션. 상태 줄이 잠깐 가려져도 하위 작업이 사라지지 않는다.
 static XITA_SESSIONS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
-/// 폰의 물음에 지금 기록을 읽어 답한다(백그라운드에서 부른다). `read` 는 터미널들의 보이는 화면 글자.
+/// 터미널들의 지금 모습: 세션을 알아내는 근거.
+#[derive(Default)]
+pub(super) struct Live {
+    /// XITA 터미널들의 보이는 화면 글자.
+    pub screens: Vec<(String, String)>,
+    pub claude: HashMap<String, ClaudeSession>,
+    pub xita: HashMap<String, String>,
+}
+
+fn ids_of(agents: &[AgentTerminal], name: &str) -> Vec<String> {
+    agents
+        .iter()
+        .filter(|a| a.agent.eq_ignore_ascii_case(name))
+        .map(|a| a.id.clone())
+        .collect()
+}
+
+/// 부른 스레드에서 화면 글자를 기다린다.
+pub(super) fn look(home: &str, agents: &[AgentTerminal], feed: &SessionFeed) -> Live {
+    let xita = ids_of(agents, "xita");
+    let mut live = Live::default();
+    if !xita.is_empty() {
+        live.screens = read_screens(feed, &xita);
+        live.xita = agent_processes::xita_sessions();
+    }
+    if !ids_of(agents, "claude").is_empty() {
+        live.claude = agent_processes::claude_sessions(home);
+    }
+    live
+}
+
+/// 폰의 물음에 지금 기록을 읽어 답한다(백그라운드에서 부른다).
 pub(super) fn answer_phone(
     home: &str,
     agents: &[AgentTerminal],
     hidden: &BTreeSet<String>,
-    read: &dyn Fn(&[String]) -> Vec<(String, String)>,
+    live: Live,
 ) -> Json {
-    let of = |name: &'static str| {
-        agents
-            .iter()
-            .filter(move |a| a.agent.eq_ignore_ascii_case(name))
-    };
-    let xita: Vec<String> = of("xita").map(|a| a.id.clone()).collect();
-    let screens = read(&xita);
-    let mut sessions: HashMap<String, String> = {
+    let xita = ids_of(agents, "xita");
+    // 시작할 때의 세션보다 화면의 세션이 먼저다(`/new` 로 바뀌었을 수 있다).
+    let mut sessions = live.xita;
+    sessions.retain(|id, _| xita.contains(id));
+    {
         let dir = subagents::sessions_dir(home);
         let mut known = XITA_SESSIONS.lock().unwrap_or_else(|e| e.into_inner());
         known.retain(|id, _| xita.contains(id));
-        for (id, screen) in screens {
+        for (id, screen) in live.screens {
             if let Some(session) = subagents::session_on_screen(&screen, &dir) {
                 known.insert(id, session);
             }
         }
-        known.clone().into_iter().collect()
-    };
-    let claude = alone_in_folder(
-        of("claude")
-            .filter_map(|a| Some((a.id.clone(), a.cwd.clone()?)))
-            .collect(),
-    );
+        sessions.extend(known.clone());
+    }
+    let claude: Vec<(String, String)> = agents
+        .iter()
+        .filter(|a| a.agent.eq_ignore_ascii_case("claude"))
+        .map(|a| (a.id.clone(), a.cwd.clone().unwrap_or_default()))
+        .collect();
     let now = subagents::now_secs();
-    let (scanned, claude_sessions) = scan_all(home, claude, now);
+    let (scanned, claude_sessions) = scan_all(home, &claude, &live.claude, now);
     sessions.extend(claude_sessions);
     let rows: Vec<(String, Vec<Subagent>)> = agents
         .iter()
@@ -183,7 +222,7 @@ pub(super) fn answer_phone(
 }
 
 /// 터미널들의 보이는 화면 글자(끝내 답이 없는 것은 뺀다). 부른 스레드에서 기다린다.
-pub(super) fn read_screens(feed: &SessionFeed, ids: &[String]) -> Vec<(String, String)> {
+fn read_screens(feed: &SessionFeed, ids: &[String]) -> Vec<(String, String)> {
     let (done, answers) = std::sync::mpsc::channel();
     for id in ids {
         let (done, key) = (done.clone(), id.clone());
@@ -229,6 +268,7 @@ impl WorkspaceView {
         cx.spawn(async move |view, cx| {
             loop {
                 let mut claude: Vec<(String, String)> = Vec::new();
+                let mut has_xita = false;
                 let go = view
                     .update(cx, |view, cx| {
                         let xita: Vec<String> = view
@@ -238,6 +278,7 @@ impl WorkspaceView {
                             .map(|r| r.id.clone())
                             .collect();
                         claude = claude_rows(view);
+                        has_xita = !xita.is_empty();
                         if xita.is_empty() && claude.is_empty() {
                             view.subagents_polling = false;
                             if !view.subagents.is_empty() || !view.xita_sessions.is_empty() {
@@ -281,11 +322,22 @@ impl WorkspaceView {
                     break;
                 }
                 let home = home.clone();
-                let (scanned, claude_sessions) = cx
+                let ((scanned, claude_sessions), mut sessions) = cx
                     .background_executor()
-                    .spawn(async move { scan_all(&home, claude, subagents::now_secs()) })
+                    .spawn(async move {
+                        let live = match claude.is_empty() {
+                            true => HashMap::new(),
+                            false => agent_processes::claude_sessions(&home),
+                        };
+                        let started = match has_xita {
+                            true => agent_processes::xita_sessions(),
+                            false => HashMap::new(),
+                        };
+                        let now = subagents::now_secs();
+                        (scan_all(&home, &claude, &live, now), started)
+                    })
                     .await;
-                let mut sessions = found.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                sessions.extend(found.lock().unwrap_or_else(|e| e.into_inner()).clone());
                 sessions.extend(claude_sessions);
                 let alive = view
                     .update(cx, |view, cx| {
@@ -479,17 +531,19 @@ mod tests {
         let dir = format!(".xita/sessions/{session}/agents/{child}");
         write(format!("{dir}/task.json"), r#"{"description":"look"}"#);
         write(format!("{dir}/session.v1.jsonl"), r#"{"type":"tool/call"}"#);
-        for folder in ["-p-one", "-p-two"] {
+        for (folder, session) in [("-p-one", "s1"), ("-p-two", "s2"), ("-p-two", "s3")] {
             let dir = format!(".claude/projects/{folder}");
-            write(format!("{dir}/s1.jsonl"), "{}");
-            write(format!("{dir}/s1/subagents/agent-x.jsonl"), "{}");
+            write(format!("{dir}/{session}.jsonl"), "{}");
+            write(
+                format!("{dir}/{session}/subagents/agent-{session}.jsonl"),
+                "{}",
+            );
         }
         let terminal = |id: &str, agent: &str, cwd: &str| AgentTerminal {
             id: id.into(),
             agent: agent.into(),
             cwd: Some(cwd.into()),
         };
-        // 같은 폴더의 Claude 둘(w3·w4)은 어느 쪽 것인지 몰라 뺀다.
         let agents = [
             terminal("w1", "xita", "/p/one"),
             terminal("w2", "claude", "/p/one"),
@@ -497,12 +551,9 @@ mod tests {
             terminal("w4", "claude", "/p/two"),
             terminal("w5", "codex", "/p/one"),
         ];
-        let ask = |screen: &str, hidden: &[&str]| -> Vec<(String, String)> {
+        let ask = |live: Live, hidden: &[&str]| -> Vec<(String, String)> {
             let hidden = hidden.iter().map(|h| h.to_string()).collect();
-            let answer = answer_phone(&home.display().to_string(), &agents, &hidden, &|ids| {
-                assert_eq!(ids, ["w1"]);
-                vec![("w1".into(), screen.into())]
-            });
+            let answer = answer_phone(&home.display().to_string(), &agents, &hidden, live);
             let Some(Json::Array(list)) = answer.get("subagents") else {
                 panic!("no list");
             };
@@ -511,13 +562,48 @@ mod tests {
                 .map(|row| (field(row, "terminalId"), field(row, "id")))
                 .collect()
         };
-        let both = [("w1", child), ("w2", "claude-x")].map(|(t, c)| (t.into(), c.into()));
-        assert_eq!(ask(&format!("xita {session}"), &[]), both);
-        assert_eq!(ask("covered", &[]), both, "상태 줄이 가려져도 그대로");
+        let rows = |rows: &[(&str, &str)]| -> Vec<(String, String)> {
+            rows.iter()
+                .map(|(t, c)| (t.to_string(), c.to_string()))
+                .collect()
+        };
+        let screen = |text: &str| Live {
+            screens: vec![("w1".into(), text.into())],
+            ..Live::default()
+        };
+        let claude = |session: &str| ClaudeSession {
+            session: session.into(),
+            cwd: "/p/two".into(),
+        };
+        // 화면에 없어도 시작할 때의 세션으로 안다.
+        let started = Live {
+            xita: HashMap::from([("w1".into(), session.into())]),
+            ..Live::default()
+        };
+        // 같은 폴더의 Claude 둘(w3·w4)은 프로세스로 알 수 없으면 뺀다.
+        let both = rows(&[("w1", child), ("w2", "claude-s1")]);
+        assert_eq!(ask(started, &[]), both);
+        assert_eq!(ask(screen("covered"), &[]), both[1..]);
+        assert_eq!(ask(screen(&format!("xita {session}")), &[]), both);
         assert_eq!(
-            ask("covered", &[child]),
+            ask(screen("covered"), &[]),
+            both,
+            "상태 줄이 가려져도 그대로"
+        );
+        assert_eq!(
+            ask(screen("covered"), &[child]),
             both[1..],
             "Mac 에서 정리한 것은 뺀다"
+        );
+        let known = Live {
+            claude: HashMap::from([("w3".into(), claude("s2")), ("w4".into(), claude("s3"))]),
+            ..Live::default()
+        };
+        let apart = [("w3", "claude-s2"), ("w4", "claude-s3")];
+        assert_eq!(
+            ask(known, &[child])[1..],
+            rows(&apart),
+            "프로세스로 알면 같은 폴더라도 가른다"
         );
         let _ = std::fs::remove_dir_all(&home);
     }

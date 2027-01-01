@@ -1,5 +1,6 @@
 //! 워크스페이스 데이터(런타임과 무관한 순수 값).
 
+pub mod agent_processes;
 pub mod agents;
 pub mod dev_server;
 pub mod file_tree;
