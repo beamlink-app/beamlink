@@ -231,6 +231,22 @@ impl Hub {
         (state.projects.clone(), state.worktrees.clone())
     }
 
+    /// 에이전트가 도는 이 Mac 의 터미널(창이 없어도 안다).
+    pub(super) fn agent_terminals(&self) -> Vec<super::subagents::AgentTerminal> {
+        self.state()
+            .sessions
+            .sessions
+            .values()
+            .filter_map(|s| {
+                Some(super::subagents::AgentTerminal {
+                    id: s.id.clone(),
+                    agent: s.agent.as_deref()?.trim().to_string(),
+                    cwd: s.cwd.clone(),
+                })
+            })
+            .collect()
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }

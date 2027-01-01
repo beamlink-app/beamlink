@@ -152,6 +152,23 @@ a congested link, once that link has drained.
 with OSC 0/2, without a leading spinner glyph. `null` when the user named the
 session, so the client shows that name.
 
+## Subagents (phone → Mac app)
+
+Subagents have no terminal of their own, so the runtime does not know them. The
+app does (its Agents section reads the agents' own records), and a phone asks it
+through `app.call`:
+
+```json
+{"type":"app.call","method":"agent.subagents"}
+{"subagents":[{"terminalId":"w5","id":"…","description":"…","kind":"explore","state":"working"}]}
+```
+
+`state` is `working`, `waiting` or `done`. The app reads the records when asked,
+by the same rules as its Agents section, so the answer does not need an open
+window or an unlocked Mac. At most 100 rows, descriptions cut at 200 characters.
+An older app answers `UNKNOWN_METHOD`; the phone then shows nothing and stops
+asking on that connection.
+
 ## Terminal Host Tools: root boundary and Git allowlist
 
 Terminal files and Git do **not** use the generic screen-control `FILE_*` path

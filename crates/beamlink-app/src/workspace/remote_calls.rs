@@ -126,6 +126,7 @@ pub fn handle(cx: &mut App, call: AppCall) {
             });
             reply(cx, &call.call_id, result);
         }
+        "agent.subagents" => subagents_call(cx, call.call_id),
         other => reply(
             cx,
             &call.call_id,
@@ -135,6 +136,33 @@ pub fn handle(cx: &mut App, call: AppCall) {
             )),
         ),
     }
+}
+
+/// 폰이 묻는 하위 작업 목록(subagents::answer_phone). 기록과 화면 글자는 백그라운드에서 읽는다.
+fn subagents_call(cx: &mut App, call_id: String) {
+    let Some(hub) = super::hub::Hub::global() else {
+        let result = Err(error("UNAVAILABLE", "the workspace is not running"));
+        return reply(cx, &call_id, result);
+    };
+    let hidden = match view() {
+        Some(view) => view.read(cx).sidebar.sub_hidden.clone(),
+        None => super::state_directory()
+            .and_then(|dir| std::fs::read(dir.join(SIDEBAR_FILE)).ok())
+            .map(|bytes| SidebarState::from_json(&bytes).sub_hidden)
+            .unwrap_or_default(),
+    };
+    let (agents, feed) = (hub.agent_terminals(), hub.feed().clone());
+    let home = hub.home().to_string();
+    let work = cx.background_executor().spawn(async move {
+        super::subagents::answer_phone(&home, &agents, &hidden, &|ids| {
+            super::subagents::read_screens(&feed, ids)
+        })
+    });
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let answer = work.await;
+        let _ = cx.update(|cx| reply(cx, &call_id, Ok(answer)));
+    })
+    .detach();
 }
 
 /// `agent.seen` 의 터미널 id.

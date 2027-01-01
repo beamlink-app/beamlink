@@ -6,15 +6,16 @@
 //!   숨긴다(`sidebar.sub_hidden`). 행을 누르면 그 부모 폴더의 탭 줄에 하위 작업 탭 하나(deck `subagent:<부모>:<자식>`).
 //! - 하위 작업은 자기 터미널이 없다: 탭의 "상위 에이전트 탭"은 부모 세션 터미널로 간다(컨트롤룸의 열기와 같은 경로).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use beamlink_protocol::Json;
 use gpui::Context;
 
 use super::model::agents::AgentRow;
 use super::model::subagents::{self, DONE_LINGER_SECS, Subagent};
+use super::sessions::SessionFeed;
 use super::view::WorkspaceView;
 
 /// 다시 읽는 간격.
@@ -43,21 +44,167 @@ fn is_claude(row: &AgentRow) -> bool {
 
 /// Claude Code 행(id, 작업 폴더). 같은 폴더에 Claude 터미널이 둘 이상이면 어느 쪽 세션인지 알 수 없어 뺀다.
 fn claude_rows(view: &WorkspaceView) -> Vec<(String, String)> {
-    let rows: Vec<(String, String)> = view
-        .agents_now
-        .iter()
-        .filter(|r| is_claude(r))
-        .filter_map(|r| Some((r.id.clone(), view.sessions.get(&r.id)?.cwd.clone()?)))
-        .collect();
+    alone_in_folder(
+        view.agents_now
+            .iter()
+            .filter(|r| is_claude(r))
+            .filter_map(|r| Some((r.id.clone(), view.sessions.get(&r.id)?.cwd.clone()?)))
+            .collect(),
+    )
+}
+
+/// (터미널, 작업 폴더) 가운데 그 폴더에 혼자인 것만.
+fn alone_in_folder(rows: Vec<(String, String)>) -> Vec<(String, String)> {
     rows.iter()
         .filter(|(_, cwd)| rows.iter().filter(|(_, c)| c == cwd).count() == 1)
         .cloned()
         .collect()
 }
 
+/// XITA 하위 작업 전부와 `claude` 터미널들의 서브에이전트, 그리고 그 터미널마다의 Claude Code 세션.
+fn scan_all(
+    home: &str,
+    claude: Vec<(String, String)>,
+    now: u64,
+) -> (Vec<Subagent>, HashMap<String, String>) {
+    let mut scanned = subagents::scan(&subagents::sessions_dir(home), now);
+    let mut sessions = HashMap::new();
+    for (row, cwd) in claude {
+        let project = subagents::claude_project_dir(home, &cwd);
+        if let Some(session) = subagents::latest_claude_session(&project) {
+            scanned.extend(subagents::scan_claude(&project, &session, now));
+            sessions.insert(row, session);
+        }
+    }
+    (scanned, sessions)
+}
+
 /// 사이드바에 보일 하위 작업인가(숨기지 않았고, 끝났으면 5분 안).
 pub fn shown(sub: &Subagent, hidden: &std::collections::BTreeSet<String>, now: u64) -> bool {
     !hidden.contains(&sub.child) && !(sub.done && now.saturating_sub(sub.mtime) > DONE_LINGER_SECS)
+}
+
+/// 답 하나에 싣는 하위 작업 수와 설명 길이(글자). 답 한도(256 KiB)보다 한참 작게 둔다.
+const ANSWER_ROWS: usize = 100;
+const ANSWER_TEXT: usize = 200;
+/// 답하기 전에 화면 글자를 기다리는 시간.
+const SCREENS_WAIT: Duration = Duration::from_secs(3);
+
+/*
+ * 폰에 하위 작업 알려 주기
+ *
+ * 변경 전 정책 - (새 기능) 하위 작업은 이 Mac 의 Agents 섹션에만 보였다.
+ * 변경 후 정책 - 폰이 `app.call` 로 `agent.subagents` 를 물으면 그때 기록을 읽어 Agents 섹션과 같은 규칙으로 답한다.
+ *   창이 닫혀 있거나 이 Mac 이 잠겨 있어도 답한다. 프롬프트와 보고서는 싣지 않는다.
+ * 변경 이유 - 폰의 워크스페이스와 터미널 화면에서도 하위 작업이 보여야 하고, 폰은 이 Mac 앞에 없을 때 쓴다.
+ * 영향 범위 - 페어링된 기기가 물을 때의 답만. Agents 섹션과 5초 주기는 그대로다.
+ */
+/// `{"subagents":[{terminalId,id,description,kind,state}]}`. state: `working`·`done`·`waiting`.
+fn subagents_answer(rows: &[(String, Vec<Subagent>)]) -> Json {
+    let text = |text: &str| Json::String(text.chars().take(ANSWER_TEXT).collect());
+    let list = rows
+        .iter()
+        .flat_map(|(terminal, subs)| subs.iter().map(move |sub| (terminal, sub)))
+        .take(ANSWER_ROWS)
+        .map(|(terminal, sub)| {
+            let state = if sub.done {
+                "done"
+            } else if sub.working {
+                "working"
+            } else {
+                "waiting"
+            };
+            Json::Object(vec![
+                ("terminalId".into(), Json::String(terminal.clone())),
+                ("id".into(), Json::String(sub.child.clone())),
+                ("description".into(), text(&sub.description)),
+                ("kind".into(), text(&sub.kind)),
+                ("state".into(), Json::String(state.into())),
+            ])
+        })
+        .collect();
+    Json::Object(vec![("subagents".into(), Json::Array(list))])
+}
+
+/// 에이전트가 도는 터미널 하나.
+pub(super) struct AgentTerminal {
+    pub id: String,
+    pub agent: String,
+    pub cwd: Option<String>,
+}
+
+/// 터미널마다 마지막으로 알아낸 XITA 세션. 상태 줄이 잠깐 가려져도 하위 작업이 사라지지 않는다.
+static XITA_SESSIONS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// 폰의 물음에 지금 기록을 읽어 답한다(백그라운드에서 부른다). `read` 는 터미널들의 보이는 화면 글자.
+pub(super) fn answer_phone(
+    home: &str,
+    agents: &[AgentTerminal],
+    hidden: &BTreeSet<String>,
+    read: &dyn Fn(&[String]) -> Vec<(String, String)>,
+) -> Json {
+    let of = |name: &'static str| {
+        agents
+            .iter()
+            .filter(move |a| a.agent.eq_ignore_ascii_case(name))
+    };
+    let xita: Vec<String> = of("xita").map(|a| a.id.clone()).collect();
+    let screens = read(&xita);
+    let mut sessions: HashMap<String, String> = {
+        let dir = subagents::sessions_dir(home);
+        let mut known = XITA_SESSIONS.lock().unwrap_or_else(|e| e.into_inner());
+        known.retain(|id, _| xita.contains(id));
+        for (id, screen) in screens {
+            if let Some(session) = subagents::session_on_screen(&screen, &dir) {
+                known.insert(id, session);
+            }
+        }
+        known.clone().into_iter().collect()
+    };
+    let claude = alone_in_folder(
+        of("claude")
+            .filter_map(|a| Some((a.id.clone(), a.cwd.clone()?)))
+            .collect(),
+    );
+    let now = subagents::now_secs();
+    let (scanned, claude_sessions) = scan_all(home, claude, now);
+    sessions.extend(claude_sessions);
+    let rows: Vec<(String, Vec<Subagent>)> = agents
+        .iter()
+        .filter_map(|a| {
+            let session = sessions.get(&a.id)?;
+            let subs = scanned
+                .iter()
+                .filter(|s| &s.parent == session && shown(s, hidden, now));
+            Some((a.id.clone(), subs.cloned().collect()))
+        })
+        .collect();
+    subagents_answer(&rows)
+}
+
+/// 터미널들의 보이는 화면 글자(끝내 답이 없는 것은 뺀다). 부른 스레드에서 기다린다.
+pub(super) fn read_screens(feed: &SessionFeed, ids: &[String]) -> Vec<(String, String)> {
+    let (done, answers) = std::sync::mpsc::channel();
+    for id in ids {
+        let (done, key) = (done.clone(), id.clone());
+        feed.read_screen(
+            id,
+            Box::new(move |result| {
+                let _ = done.send((key, result));
+            }),
+        );
+    }
+    drop(done);
+    let until = Instant::now() + SCREENS_WAIT;
+    let mut out = Vec::new();
+    while let Ok((id, result)) =
+        answers.recv_timeout(until.saturating_duration_since(Instant::now()))
+    {
+        if let Ok(text) = result {
+            out.push((id, text));
+        }
+    }
+    out
 }
 
 impl WorkspaceView {
@@ -133,23 +280,10 @@ impl WorkspaceView {
                 if !go {
                     break;
                 }
-                let dir = sessions_dir.clone();
                 let home = home.clone();
                 let (scanned, claude_sessions) = cx
                     .background_executor()
-                    .spawn(async move {
-                        let now = subagents::now_secs();
-                        let mut scanned = subagents::scan(&dir, now);
-                        let mut sessions = HashMap::new();
-                        for (row, cwd) in claude {
-                            let project = subagents::claude_project_dir(&home, &cwd);
-                            if let Some(session) = subagents::latest_claude_session(&project) {
-                                scanned.extend(subagents::scan_claude(&project, &session, now));
-                                sessions.insert(row, session);
-                            }
-                        }
-                        (scanned, sessions)
-                    })
+                    .spawn(async move { scan_all(&home, claude, subagents::now_secs()) })
                     .await;
                 let mut sessions = found.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 sessions.extend(claude_sessions);
@@ -275,5 +409,116 @@ mod tests {
         assert!(shown(&running, &hidden, 99_999));
         hidden.insert(c.into());
         assert!(!shown(&running, &hidden, 1000));
+    }
+
+    #[test]
+    fn the_phone_gets_each_terminals_subagents_without_their_contents() {
+        let sub = |child: &str, working: bool, done: bool| Subagent {
+            child: child.into(),
+            parent: "p".into(),
+            working,
+            done,
+            mtime: 940,
+            description: "가".repeat(300),
+            kind: "explore".into(),
+            claude: false,
+        };
+        let rows = vec![
+            (
+                "w5".to_string(),
+                vec![sub("a", true, false), sub("b", false, true)],
+            ),
+            ("w6".to_string(), Vec::new()),
+            ("w7".to_string(), vec![sub("c", false, false)]),
+        ];
+        let answer = subagents_answer(&rows);
+        let Some(Json::Array(list)) = answer.get("subagents") else {
+            panic!("no list");
+        };
+        let field =
+            |row: &Json, key: &str| row.get(key).and_then(Json::as_str).unwrap().to_string();
+        let seen: Vec<_> = list
+            .iter()
+            .map(|row| {
+                (
+                    field(row, "terminalId"),
+                    field(row, "id"),
+                    field(row, "state"),
+                )
+            })
+            .collect();
+        let expected = [
+            ("w5", "a", "working"),
+            ("w5", "b", "done"),
+            ("w7", "c", "waiting"),
+        ]
+        .map(|(t, i, s)| (t.to_string(), i.to_string(), s.to_string()));
+        assert_eq!(seen, expected);
+        assert_eq!(field(&list[0], "description").chars().count(), ANSWER_TEXT);
+
+        let many = vec![(
+            "w5".to_string(),
+            vec![sub("a", true, false); ANSWER_ROWS + 1],
+        )];
+        let Some(Json::Array(list)) = subagents_answer(&many).get("subagents").cloned() else {
+            panic!("no list");
+        };
+        assert_eq!(list.len(), ANSWER_ROWS);
+    }
+
+    #[test]
+    fn the_phone_is_answered_from_the_records_without_a_window() {
+        let home = std::env::temp_dir().join(format!("bl-sub-phone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let write = |path: String, text: &str| {
+            let path = home.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let (session, child) = ("1a242a57e1c-b60d02", "1a242bf8fc1-f7bc02");
+        let dir = format!(".xita/sessions/{session}/agents/{child}");
+        write(format!("{dir}/task.json"), r#"{"description":"look"}"#);
+        write(format!("{dir}/session.v1.jsonl"), r#"{"type":"tool/call"}"#);
+        for folder in ["-p-one", "-p-two"] {
+            let dir = format!(".claude/projects/{folder}");
+            write(format!("{dir}/s1.jsonl"), "{}");
+            write(format!("{dir}/s1/subagents/agent-x.jsonl"), "{}");
+        }
+        let terminal = |id: &str, agent: &str, cwd: &str| AgentTerminal {
+            id: id.into(),
+            agent: agent.into(),
+            cwd: Some(cwd.into()),
+        };
+        // 같은 폴더의 Claude 둘(w3·w4)은 어느 쪽 것인지 몰라 뺀다.
+        let agents = [
+            terminal("w1", "xita", "/p/one"),
+            terminal("w2", "claude", "/p/one"),
+            terminal("w3", "claude", "/p/two"),
+            terminal("w4", "claude", "/p/two"),
+            terminal("w5", "codex", "/p/one"),
+        ];
+        let ask = |screen: &str, hidden: &[&str]| -> Vec<(String, String)> {
+            let hidden = hidden.iter().map(|h| h.to_string()).collect();
+            let answer = answer_phone(&home.display().to_string(), &agents, &hidden, &|ids| {
+                assert_eq!(ids, ["w1"]);
+                vec![("w1".into(), screen.into())]
+            });
+            let Some(Json::Array(list)) = answer.get("subagents") else {
+                panic!("no list");
+            };
+            let field = |row: &Json, key: &str| row.get(key).unwrap().as_str().unwrap().to_string();
+            list.iter()
+                .map(|row| (field(row, "terminalId"), field(row, "id")))
+                .collect()
+        };
+        let both = [("w1", child), ("w2", "claude-x")].map(|(t, c)| (t.into(), c.into()));
+        assert_eq!(ask(&format!("xita {session}"), &[]), both);
+        assert_eq!(ask("covered", &[]), both, "상태 줄이 가려져도 그대로");
+        assert_eq!(
+            ask("covered", &[child]),
+            both[1..],
+            "Mac 에서 정리한 것은 뺀다"
+        );
+        let _ = std::fs::remove_dir_all(&home);
     }
 }
