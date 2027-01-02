@@ -436,7 +436,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "beamlink-app"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "base64 0.22.1",
  "beamlink-git",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "beamlink-git"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "beamlink-protocol",
  "libc",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "beamlink-host"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "base64 0.22.1",
  "beamlink-media",
@@ -500,14 +500,14 @@ dependencies = [
 
 [[package]]
 name = "beamlink-media"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "beamlink-protocol"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "thiserror 2.0.21",
  "uuid",
@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "beamlink-quic"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "beamlink-protocol",
  "libc",
@@ -526,14 +526,14 @@ dependencies = [
 
 [[package]]
 name = "beamlink-usage"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "beamlink-protocol",
 ]
 
 [[package]]
 name = "beamlink-virtual-display"
-version = "0.12.0-beta.76"
+version = "0.12.0-beta.77"
 dependencies = [
  "libc",
  "objc2",
