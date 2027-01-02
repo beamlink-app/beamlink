@@ -94,7 +94,10 @@ running or the listener is off.
 - Sessions live in a background runtime, so they keep running when the app
   quits, updates or loses the connection. Pick them up on the phone.
 - Coding agents such as Claude Code and Codex are detected per tab. When one
-  finishes or waits for input, the phone gets a notification.
+  finishes or waits for input, the phone gets a notification. The phone also
+  shows the subagents of Claude Code and XITA sessions.
+- Send photos and files from the phone into a terminal; their paths go into the
+  prompt. The files are kept outside the project, in `~/.beamlink/uploads`.
 - Drag files from Finder into a terminal, or paste copied files and screenshots with
   ⌘V. For a terminal on another Mac, they are uploaded there first.
 - Open another Mac's workspace from this Mac, and open saved SSH servers in a
